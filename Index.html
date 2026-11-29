@@ -90,10 +90,16 @@
     .linkbox a { color: var(--berry); font-weight: 800; text-decoration: none; white-space: nowrap; }
     .question { font-family: Georgia, serif; font-size: clamp(22px, 3vw, 32px); line-height: 1.18; margin: 14px 0 18px; }
     .choices { display: grid; gap: 12px; }
+    .choices.book-number-choices { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; }
+    .choices.book-number-choices .choice { flex:0 0 var(--book-choice-width, calc(33.333% - 7px)); }
+    .choices.book-number-choices .choice label { text-align:center; font-size:18px; }
     .choice { position: relative; }
     .choice input { position: absolute; opacity: 0; }
     .choice label { display: block; padding: 13px 15px; border: 2px solid var(--line); border-radius: 15px; background: #fff; font-size: 15px; font-weight: 800; }
     .choice input:checked + label { border-color: var(--berry); background: #fbf0f4; color: var(--berry-dark); }
+    .choice input:disabled:not(:checked) + label { opacity: .48; cursor: default; }
+    .choice-own-book-note { display: block; margin-top: 3px; font-size: 12px; font-weight: 750; color: var(--muted); }
+    .choice-limit-hint { margin: 0 0 12px; padding: 9px 12px; border-radius: 12px; background: #f7f2ea; color: var(--muted); font-size: 14px; font-weight: 750; text-align: center; }
     .message { min-height: 24px; margin-top: 14px; color: var(--green); font-weight: 800; }
     .free-answer-input { width: 100%; min-height: 120px; resize: vertical; border: 2px solid var(--line); border-radius: 15px; padding: 15px 17px; color: var(--ink); background: #fff; line-height: 1.5; }
     .free-answer-input:focus { outline: none; border-color: var(--berry); }
@@ -118,12 +124,37 @@
     .column-label { align-self: start; padding-top: 8px; font-size: 14px; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
     .column-label.popular-answer { color: var(--berry); font-size: 22px; font-family: Georgia, serif; font-weight: 900; line-height: 1.05; }
     .bars.horizontal-bars { display: grid; grid-template-columns: repeat(var(--horizontal-columns, 1), minmax(0, 1fr)); grid-auto-flow: row; align-content: center; align-items: stretch; gap: 14px 22px; height: auto; min-height: 220px; padding: 18px 8px; overflow: hidden; border-bottom: 0; }
-    .horizontal-result { display: grid; grid-template-columns: minmax(150px, 42%) minmax(100px, 1fr) auto; align-items: center; gap: 12px; min-width: 0; padding: 10px 14px; border: 1px solid rgba(143,45,79,.11); border-radius: 15px; background: rgba(255,253,249,.9); }
+    .horizontal-result { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; align-content: center; gap: 7px 12px; min-width: 0; padding: 10px 14px; border: 1px solid rgba(143,45,79,.11); border-radius: 15px; background: rgba(255,253,249,.9); }
     .horizontal-result-label { min-width: 0; font-family: Georgia, serif; font-size: clamp(16px, 1.45vw, 22px); font-weight: 800; line-height: 1.15; word-break: normal; overflow-wrap: normal; hyphens: none; }
     .horizontal-result-label.popular-answer { color: var(--berry); font-weight: 900; }
-    .horizontal-result-track { height: 24px; overflow: hidden; border-radius: 999px; background: rgba(143,45,79,.09); }
+    .horizontal-result-track { grid-column: 1 / -1; height: 14px; overflow: hidden; border-radius: 999px; background: rgba(143,45,79,.09); }
     .horizontal-result-fill { height: 100%; min-width: 8px; border-radius: inherit; background: linear-gradient(90deg, var(--berry), var(--gold)); transition: width .35s ease; }
     .horizontal-result-count { min-width: 1.5em; font-family: Georgia, serif; font-size: 21px; font-weight: 900; text-align: right; }
+    .bars.horizontal-spacious { gap: 16px 24px; padding-block: 14px; }
+    .bars.horizontal-spacious .horizontal-result { gap: 10px 14px; padding: 18px 22px; border-radius: 18px; }
+    .bars.horizontal-spacious .horizontal-result-label { font-size: clamp(20px, 1.9vw, 28px); line-height: 1.16; }
+    .bars.horizontal-spacious .horizontal-result-track { height: 18px; }
+    .bars.horizontal-spacious .horizontal-result-count { font-size: clamp(24px, 2.2vw, 32px); }
+    .bars.horizontal-balanced { gap: 11px 18px; padding-block: 10px; }
+    .bars.horizontal-balanced .horizontal-result { gap: 6px 10px; padding: 10px 13px; border-radius: 14px; }
+    .bars.horizontal-balanced .horizontal-result-label { font-size: clamp(15px, 1.35vw, 20px); line-height: 1.13; }
+    .bars.horizontal-balanced .horizontal-result-track { height: 12px; }
+    .bars.horizontal-balanced .horizontal-result-count { font-size: clamp(19px, 1.8vw, 25px); }
+    .bars.horizontal-compact { gap: 9px 16px; padding-block: 8px; }
+    .bars.horizontal-compact .horizontal-result { gap: 5px 9px; padding: 8px 11px; border-radius: 13px; }
+    .bars.horizontal-compact .horizontal-result-label { font-size: clamp(14px, 1.2vw, 18px); line-height: 1.12; }
+    .bars.horizontal-compact .horizontal-result-track { height: 10px; }
+    .bars.horizontal-compact .horizontal-result-count { font-size: clamp(18px, 1.7vw, 24px); }
+    .bars.horizontal-dense { gap: 7px 12px; padding-block: 5px; }
+    .bars.horizontal-dense .horizontal-result { gap: 4px 7px; padding: 6px 9px; border-radius: 12px; }
+    .bars.horizontal-dense .horizontal-result-label { font-size: clamp(13px, 1.02vw, 16px); line-height: 1.08; }
+    .bars.horizontal-dense .horizontal-result-track { height: 8px; }
+    .bars.horizontal-dense .horizontal-result-count { font-size: clamp(17px, 1.5vw, 21px); }
+    .bars.horizontal-ultra-dense { gap: 5px 9px; padding-block: 3px; }
+    .bars.horizontal-ultra-dense .horizontal-result { gap: 3px 6px; padding: 4px 7px; border-radius: 11px; }
+    .bars.horizontal-ultra-dense .horizontal-result-label { font-size: clamp(12px, .92vw, 15px); line-height: 1.04; }
+    .bars.horizontal-ultra-dense .horizontal-result-track { height: 6px; }
+    .bars.horizontal-ultra-dense .horizontal-result-count { font-size: clamp(15px, 1.35vw, 19px); }
     .toggle-field { display: grid; gap: 7px; padding: 15px 17px; border: 1px solid var(--line); border-radius: 15px; background: #fffdf9; }
     .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; font-weight: 800; }
     .toggle-control { position: relative; display: inline-block; flex: 0 0 auto; width: 54px; height: 30px; }
@@ -182,12 +213,17 @@
     .display .grid.book-card-title-layout.embedded-book-title-layout { grid-template-columns: minmax(0, 1.55fr) minmax(260px, .45fr); grid-template-rows: minmax(0, 1fr); place-items: center stretch; gap: clamp(30px, 5vw, 76px); }
     .display .book-card-title-layout.embedded-book-title-layout #displayContent { grid-column: 1; grid-row: 1; width: 100%; }
     .display .book-card-title-layout.embedded-book-title-layout #displayAsideV2 { grid-column: 2; grid-row: 1; width: 100%; align-self: center; }
-    .display .book-card-title-layout.embedded-book-title-layout #displayTitleJoinV2 { padding: clamp(20px, 2.7vw, 34px); }
-    .display .book-card-title-layout.embedded-book-title-layout #displayTitleJoinV2 .metrics { grid-template-columns: 1fr; width: min(260px, 100%); margin-inline: auto; }
+    .display .book-card-title-layout.embedded-book-title-layout #displayTitleJoinV2 { padding: clamp(14px, 1.8vw, 24px); }
+    .display .book-card-title-layout.embedded-book-title-layout #displayTitleJoinV2 .qr-dynamic { width: min(176px, 14vw); }
+    .display .book-card-title-layout.embedded-book-title-layout #displayTitleJoinV2 > p { max-width: 320px; font-size: clamp(13px, 1.1vw, 17px); }
+    .display .book-card-title-layout.embedded-book-title-layout #displayTitleJoinV2 .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(330px, 100%); margin-inline: auto; }
     .display .book-card-title-layout.embedded-book-title-layout #displayTitleJoinV2 .metric { min-width: 0; }
     .display .book-card-title-layout.embedded-book-title-layout #displayPhotoBlockV2:not([hidden]) { display: block; margin-bottom: clamp(12px, 2vh, 22px); }
     .display .book-card-title-layout.embedded-book-title-layout #displayPhotoBlockV2 .display-photo { max-height: min(38vh, 360px); }
     .display-photo { width: 100%; max-height: min(56vh, 580px); object-fit: contain; border-radius: 18px; box-shadow: var(--shadow); background: rgba(255,255,255,.72); }
+    .soft-photo-edges { border-radius: 0 !important; background: transparent !important; box-shadow: none !important; -webkit-mask-image: radial-gradient(ellipse 96% 94% at center, #000 58%, rgba(0,0,0,.96) 70%, rgba(0,0,0,.55) 84%, transparent 100%); mask-image: radial-gradient(ellipse 96% 94% at center, #000 58%, rgba(0,0,0,.96) 70%, rgba(0,0,0,.55) 84%, transparent 100%); -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; }
+    .interstitial-media.soft-photo-media { border-color: transparent; background: transparent; box-shadow: none; }
+    .media-preview.soft-photo-edges { padding: 0; border-color: transparent; }
     .display-question-metrics { margin-top: 14px; }
     .display-question-metrics .metric { min-width: 0; padding: clamp(12px, 1.4vw, 18px); }
     .display-question-metrics .metric strong { font-size: clamp(26px, 3vw, 38px); }
@@ -213,6 +249,17 @@
     .quiz-feedback.correct { background: rgba(54,126,88,.13); color: var(--green); }
     .quiz-feedback.incorrect { background: rgba(143,45,79,.1); color: var(--berry); }
     .participant-name-card { max-width: 560px; margin: 8vh auto 0; }
+    .participant-reconnect-notice-v2 { margin: 0 0 14px; padding: 12px 16px; border: 1px solid #b9cfad; border-radius: 14px; background: #edf5e8; color: #28533d; font-weight: 800; text-align: center; }
+    .participant-connections-v2 { margin-top: 18px; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: rgba(255,255,255,.7); }
+    .participant-connections-v2 summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; cursor: pointer; font-weight: 900; }
+    .participant-connections-v2 summary::-webkit-details-marker { display: none; }
+    .participant-connections-list-v2 { display: grid; gap: 9px; padding: 0 14px 14px; }
+    .participant-connection-row-v2 { display: grid; grid-template-columns: minmax(180px,1fr) auto; gap: 12px; align-items: center; padding: 11px 12px; border: 1px solid var(--line); border-radius: 13px; background: #fffdf9; }
+    .participant-connection-row-v2.is-duplicate { border: 2px solid #a42a4c; background: #fff5f6; }
+    .participant-connection-meta-v2 { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 4px; color: var(--muted); font-size: 13px; }
+    .participant-connection-actions-v2 { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
+    .participant-connection-actions-v2 .btn { padding: 8px 11px; font-size: 13px; }
+    @media (max-width: 720px) { .participant-connection-row-v2 { grid-template-columns: 1fr; } .participant-connection-actions-v2 { justify-content: flex-start; } }
     .display .quiz-results-panel { gap: clamp(12px, 2vh, 22px); }
     .display-options-board { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(10px, 1.5vh, 18px); width: 100%; margin: 0 auto; }
     .display-options-board.sparse { width: min(1120px, 100%); align-content: center; }
@@ -220,6 +267,9 @@
     .display-options-board.two-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(var(--option-rows), minmax(54px, auto)); grid-auto-flow: column; width: 100%; column-gap: clamp(14px, 2vw, 28px); }
     .display-option { display: flex; align-items: center; min-width: 0; min-height: clamp(48px, 6vh, 68px); padding: clamp(10px, 1.3vw, 17px) clamp(14px, 1.6vw, 22px); border: 1px solid var(--line); border-radius: 15px; background: rgba(255,253,249,.9); font-size: clamp(16px, 1.55vw, 23px); font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
     .display-options-board.compact .display-option { min-height: 42px; padding: clamp(7px, .8vw, 11px) clamp(10px, 1vw, 15px); font-size: clamp(13px, 1.15vw, 18px); }
+    .display-options-board.book-number-options { display:flex; flex-wrap:wrap; justify-content:center; align-content:center; gap:var(--book-option-gap, 12px); width:100%; }
+    .display-options-board.book-number-options .display-option { flex:0 0 var(--book-option-width, calc(20% - 10px)); justify-content:center; min-height:clamp(58px,8vh,88px); font-family:Georgia,serif; font-size:clamp(22px,2.4vw,34px); font-weight:900; }
+    .display-options-board.book-number-options.compact .display-option { min-height:clamp(46px,6.5vh,70px); font-size:clamp(18px,1.9vw,28px); }
     .display .quiz-correct-answers { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .display .quiz-winners { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .display .quiz-winner { padding: 7px 11px; font-size: clamp(13px, 1.15vw, 17px); }
@@ -323,6 +373,14 @@
     .display-audio-setup-overlay { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 24px; background: rgba(251,247,239,.94); }
     .display-audio-setup-overlay[hidden] { display: none; }
     .display-audio-setup-card { width: min(520px, 100%); }
+    .display-reconnect-qr-overlay { position: fixed; inset: 0; z-index: 45; display: grid; place-items: center; padding: clamp(18px, 3vw, 42px); background: rgba(45,34,25,.76); backdrop-filter: blur(3px); }
+    .display-reconnect-qr-overlay[hidden] { display: none; }
+    .display-reconnect-qr-card { display: grid; grid-template-columns: minmax(240px, 38%) minmax(0, 1fr); gap: clamp(24px, 4vw, 58px); align-items: center; width: min(980px, calc(100vw - 48px)); max-height: calc(100vh - 48px); padding: clamp(24px, 3.5vw, 48px); border: 4px solid rgba(143,45,79,.2); border-radius: 30px; background: #fffaf1; box-shadow: 0 24px 80px rgba(0,0,0,.35); }
+    .display-reconnect-qr-code { width: min(340px, 38vh, 100%); margin: 0 auto; padding: 12px; border-radius: 20px; background: #fff; box-shadow: 0 10px 32px rgba(54,44,33,.16); }
+    .display-reconnect-qr-copy h2 { margin: 5px 0 16px; color: var(--green); font-size: clamp(34px, 4.4vw, 60px); line-height: 1.05; }
+    .display-reconnect-qr-copy p { margin: 10px 0; color: #4f4035; font-size: clamp(20px, 2.25vw, 31px); line-height: 1.28; font-weight: 750; }
+    .display-reconnect-qr-copy strong { color: var(--berry); }
+    @media (max-width: 760px) { .display-reconnect-qr-card { grid-template-columns: 1fr; gap: 16px; text-align: center; } .display-reconnect-qr-code { width: min(260px, 34vh, 72vw); } }
     .file-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .file-note { color: var(--muted); font-size: 13px; }
     .color-settings { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
@@ -360,11 +418,27 @@
     .display .display-adaptive-layout .question.long-question { font-size: clamp(24px, 2.7vw, 38px); line-height: 1.16; }
     .display-stage.many-options-stage { padding: clamp(14px, 2vw, 28px); }
     .display-stage.many-options-stage .question { margin-bottom: clamp(6px, 1vh, 10px); padding-top: clamp(10px, 1.5vh, 18px); font-size: clamp(22px, 2.5vw, 34px) !important; line-height: 1.2; }
+    .display-stage.multiple-choice-stage .question { font-weight: 700; }
     .display-stage.many-options-stage .display-options-board { gap: clamp(5px, .7vh, 8px); }
     .display-stage.many-options-stage .display-options-board.two-columns { grid-template-rows: repeat(var(--option-rows), minmax(34px, auto)); }
     .display-stage.many-options-stage .display-option { min-height: 34px; padding: 6px 12px; font-size: clamp(13px, 1.12vw, 17px); }
+    .display-stage.many-options-stage.results-visible-stage .question { margin-bottom: clamp(12px, 2vh, 18px); padding-top: 4px; font-size: clamp(19px, 2vw, 28px) !important; line-height: 1.12; }
+    .display-stage.many-options-stage.results-visible-stage .display-question-metrics { margin-top: 4px; }
+    .display-stage.many-options-stage.results-visible-stage .display-question-metrics .metric { padding: 6px 11px; }
+    .display-stage.many-options-stage.results-visible-stage .display-question-metrics .metric strong { font-size: clamp(21px, 2.1vw, 29px); line-height: 1; }
     .display-stage.results-visible-stage .display-adaptive-layout:not(.has-slide-photo) #displayContent { grid-template-rows: auto minmax(0, 1fr); align-content: stretch; }
     .display-stage.results-visible-stage .bars { align-self: stretch; height: auto; min-height: 0; margin-top: clamp(5px, .8vh, 10px); }
+    .display-stage.results-visible-stage .bars.horizontal-bars { height: 100%; grid-template-rows: repeat(var(--horizontal-rows, 1), minmax(0, 1fr)); align-content: stretch; }
+    .display-stage.results-visible-stage .bars.horizontal-bars:not(.horizontal-spacious) .horizontal-result-label { grid-column: 1 / -1; grid-row: 1; }
+    .display-stage.results-visible-stage .bars.horizontal-bars:not(.horizontal-spacious) .horizontal-result-track { grid-column: 1; grid-row: 2; align-self: center; }
+    .display-stage.results-visible-stage .bars.horizontal-bars:not(.horizontal-spacious) .horizontal-result-count { grid-column: 2; grid-row: 2; align-self: center; line-height: 1; }
+    .display-stage.results-visible-stage .bars.horizontal-spacious { align-self: center; height: auto; grid-template-rows: repeat(var(--horizontal-rows, 1), auto); align-content: center; }
+    .display-stage.results-visible-stage .bars.horizontal-spacious .horizontal-result { min-height: 0; }
+    .display-stage.results-visible-stage .bars.horizontal-spacious .horizontal-result-label { grid-column: 1; grid-row: 1; }
+    .display-stage.results-visible-stage .bars.horizontal-spacious .horizontal-result-count { grid-column: 2; grid-row: 1; align-self: center; }
+    .display-stage.results-visible-stage .bars.horizontal-spacious .horizontal-result-track { grid-row: 2; }
+    .display-stage.results-visible-stage .bars.book-number-result-bars { height: 320px; height: clamp(270px, 40vh, 420px); min-height: 270px; }
+    .display-stage.results-visible-stage .book-number-result-bars .column-track { min-height: 190px; min-height: clamp(190px, 27vh, 290px); }
     .display .card { padding: clamp(24px, 4vw, 54px); }
     .display .display-stage.image-choice-stage { padding: clamp(12px, 1.6vw, 20px); }
     .display .display-adaptive-layout.image-choice-layout .question { margin: 0 auto clamp(5px, .8vh, 9px); padding-top: .32em; line-height: 1.16; }
@@ -380,12 +454,49 @@
     .display .column-count { font-size: clamp(18px, 2vw, 28px); }
     .display .column-label { font-size: clamp(12px, 1.3vw, 18px); }
     .display .column-label.popular-answer { font-size: clamp(17px, 1.8vw, 24px); }
-    .display .column-fill { width: min(54px, 80%); }
+    .display .column-fill { width: min(var(--column-fill-width, 54px), 80%); }
     .display .bars.horizontal-bars { grid-template-columns: repeat(var(--horizontal-columns, 1), minmax(0, 1fr)); height: auto; min-height: 0; align-content: center; gap: clamp(10px, 1.3vh, 16px) clamp(18px, 2vw, 30px); padding: clamp(8px, 1.2vh, 16px) 0; }
     .display .horizontal-result { padding: clamp(10px, 1.25vh, 16px) clamp(14px, 1.4vw, 22px); }
     .display .horizontal-result-label { font-size: clamp(17px, 1.6vw, 24px); }
     .display .horizontal-result-track { height: clamp(22px, 2.6vh, 30px); }
     .display .horizontal-result-count { font-size: clamp(20px, 2vw, 29px); }
+    .display .horizontal-result.cloud-winner { position: relative; overflow: visible; border-width: 2px; border-radius: 16px; background: rgba(255,253,249,.97); }
+    .display .horizontal-result.cloud-winner::before { content: attr(data-rank); position: absolute; z-index: 2; top: 7px; right: 9px; display: grid; place-items: center; width: clamp(24px, 2.2vw, 32px); height: clamp(24px, 2.2vw, 32px); border-radius: 50%; color: #fff; font-family: Georgia, serif; font-size: clamp(15px, 1.3vw, 20px); font-weight: 900; box-shadow: 0 3px 9px rgba(54,44,33,.18); }
+    .display .horizontal-result.cloud-winner-1 { border-color: rgba(143,45,79,.62); background: linear-gradient(135deg, rgba(255,252,246,.99), rgba(249,229,226,.98)); box-shadow: 0 0 0 4px rgba(143,45,79,.1), 0 8px 20px rgba(143,45,79,.18); }
+    .display .horizontal-result.cloud-winner-1::before { background: var(--berry); }
+    .display .horizontal-result.cloud-winner-2 { border-color: rgba(211,148,43,.58); background: linear-gradient(135deg, rgba(255,254,247,.99), rgba(252,239,207,.98)); box-shadow: 0 0 0 4px rgba(211,148,43,.1), 0 8px 18px rgba(151,105,30,.15); }
+    .display .horizontal-result.cloud-winner-2::before { background: #b57916; }
+    .display .horizontal-result.cloud-winner-3 { border-color: rgba(40,122,89,.48); background: linear-gradient(135deg, rgba(255,254,248,.99), rgba(231,242,225,.98)); box-shadow: 0 0 0 4px rgba(40,122,89,.08), 0 8px 18px rgba(40,122,89,.13); }
+    .display .horizontal-result.cloud-winner-3::before { background: var(--green); }
+    .display .horizontal-result.cloud-winner .horizontal-result-label { padding-right: clamp(30px, 3vw, 42px); font-weight: 900; text-shadow: 0 1px 0 rgba(255,255,255,.9); }
+    .display .horizontal-result.cloud-winner .horizontal-result-track { background: rgba(255,255,255,.74); box-shadow: inset 0 0 0 1px rgba(143,45,79,.08); }
+    .display .bars.has-hidden-results { position: relative; padding-bottom: clamp(24px, 3.6vh, 34px) !important; }
+    .display .hidden-results-note { position: absolute; right: 0; bottom: 2px; left: 0; color: var(--muted); font-size: clamp(13px, 1.2vw, 17px); font-weight: 800; line-height: 1.15; text-align: center; }
+    .display .bars.horizontal-spacious { align-content: stretch; gap: clamp(14px, 1.8vh, 22px) clamp(20px, 2.2vw, 32px); padding-block: 10px; }
+    .display .bars.horizontal-spacious .horizontal-result { padding: clamp(18px, 2.1vh, 28px) clamp(22px, 2vw, 34px); }
+    .display .bars.horizontal-spacious .horizontal-result-label { font-size: clamp(23px, 2.2vw, 34px); line-height: 1.14; }
+    .display .bars.horizontal-spacious .horizontal-result-track { height: clamp(18px, 2.1vh, 26px); }
+    .display .bars.horizontal-spacious .horizontal-result-count { font-size: clamp(27px, 2.6vw, 38px); }
+    .display .bars.horizontal-balanced { align-content: stretch; gap: clamp(9px, 1.1vh, 13px) clamp(15px, 1.7vw, 23px); padding-block: 6px; }
+    .display .bars.horizontal-balanced .horizontal-result { padding: clamp(9px, 1vh, 13px) clamp(12px, 1.1vw, 17px); }
+    .display .bars.horizontal-balanced .horizontal-result-label { font-size: clamp(17px, 1.48vw, 22px); }
+    .display .bars.horizontal-balanced .horizontal-result-track { height: clamp(12px, 1.45vh, 17px); }
+    .display .bars.horizontal-balanced .horizontal-result-count { font-size: clamp(20px, 1.85vw, 26px); }
+    .display .bars.horizontal-compact { align-content: start; gap: clamp(7px, .9vh, 10px) clamp(12px, 1.3vw, 18px); padding-block: 4px; }
+    .display .bars.horizontal-compact .horizontal-result { gap: 3px 8px; padding: clamp(4px, .5vh, 7px) clamp(10px, .95vw, 14px); }
+    .display .bars.horizontal-compact .horizontal-result-label { font-size: clamp(15px, 1.28vw, 20px); line-height: 1.08; }
+    .display .bars.horizontal-compact .horizontal-result-track { height: clamp(9px, 1.05vh, 13px); }
+    .display .bars.horizontal-compact .horizontal-result-count { font-size: clamp(16px, 1.35vw, 20px); }
+    .display .bars.horizontal-dense { align-content: start; gap: clamp(4px, .5vh, 6px) clamp(7px, .8vw, 11px); padding-block: 1px; }
+    .display .bars.horizontal-dense .horizontal-result { gap: 3px 6px; padding: clamp(3px, .35vh, 5px) clamp(6px, .6vw, 9px); }
+    .display .bars.horizontal-dense .horizontal-result-label { font-size: clamp(11.5px, .88vw, 14px); line-height: 1.04; }
+    .display .bars.horizontal-dense .horizontal-result-track { height: clamp(5px, .55vh, 7px); }
+    .display .bars.horizontal-dense .horizontal-result-count { font-size: clamp(15px, 1.3vw, 19px); }
+    .display .bars.horizontal-ultra-dense { align-content: stretch; gap: clamp(3px, .4vh, 5px) clamp(6px, .7vw, 9px); padding-block: 1px; }
+    .display .bars.horizontal-ultra-dense .horizontal-result { gap: 3px 5px; padding: clamp(3px, .3vh, 4px) clamp(5px, .5vw, 8px); }
+    .display .bars.horizontal-ultra-dense .horizontal-result-label { font-size: clamp(11px, .82vw, 13.5px); line-height: 1.03; }
+    .display .bars.horizontal-ultra-dense .horizontal-result-track { height: clamp(4px, .45vh, 6px); }
+    .display .bars.horizontal-ultra-dense .horizontal-result-count { font-size: clamp(14px, 1.2vw, 18px); }
     .smart-board-waiting { min-height: calc(100vh - 68px); display: grid; place-content: center; text-align: center; }
     .smart-board-waiting p { font-size: clamp(20px, 2.2vw, 32px); }
     .display-qr { width: min(300px, 30vw); }
@@ -480,7 +591,12 @@
     .qr-dynamic svg { display: block; width: 100%; height: 100%; }
     .run-slide { min-height: 330px; }
     .run-slide .bars { height: 250px; }
-    .run-slide .bars.horizontal-bars { height: auto; min-height: 250px; }
+    .run-slide .bars.horizontal-bars { height: auto; min-height: 0; align-content: start; padding: 4px 0; }
+    .run-slide .bars.horizontal-spacious { gap: 6px 10px; }
+    .run-slide .bars.horizontal-spacious .horizontal-result { gap: 4px 8px; padding: 6px 10px; border-radius: 12px; }
+    .run-slide .bars.horizontal-spacious .horizontal-result-label { font-size: clamp(16px, 1.35vw, 20px); line-height: 1.1; }
+    .run-slide .bars.horizontal-spacious .horizontal-result-track { height: 8px; }
+    .run-slide .bars.horizontal-spacious .horizontal-result-count { font-size: clamp(18px, 1.55vw, 23px); line-height: 1; }
     .run-counter { color: var(--muted); font-weight: 800; }
     .required::after { content: ' *'; color: var(--berry); }
     .empty-state { padding: 26px; border: 2px dashed var(--line); border-radius: 16px; text-align: center; color: var(--muted); }
@@ -490,15 +606,17 @@
     .book-role-choice:hover { border-color:var(--berry); background:#fffaf6; }
     .book-role-choice strong { display:block; color:var(--brown); font-family:Georgia,serif; font-size:clamp(22px,3vw,32px); line-height:1.12; }
     .book-role-choice em { display:block; margin-top:9px; color:var(--muted); font-style:normal; line-height:1.35; }
-    .book-number-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; margin-top:18px; }
-    .book-number-choice { min-height:74px; border:2px solid var(--line); border-radius:16px; background:#fff; color:var(--berry); font-family:Georgia,serif; font-size:28px; font-weight:900; cursor:pointer; }
+    .book-number-grid { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; margin-top:18px; }
+    .book-number-choice { flex:0 0 calc(20% - 8px); min-height:74px; border:2px solid var(--line); border-radius:16px; background:#fff; color:var(--berry); font-family:Georgia,serif; font-size:28px; font-weight:900; cursor:pointer; }
     .book-number-choice:hover { border-color:var(--berry); }
     .book-number-choice.occupied { background:#e8e4df; color:#89827a; cursor:not-allowed; }
     .book-number-choice small { display:block; margin-top:3px; font-family:Arial,sans-serif; font-size:11px; font-weight:700; }
     .book-role-section { margin-top:20px; padding:16px; border:1px solid var(--line); border-radius:16px; background:rgba(255,255,255,.48); }
     .book-role-admin-grid { display:grid; gap:10px; }
     .book-role-admin-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(190px,280px) auto; gap:10px; align-items:center; padding:12px; border:1px solid var(--line); border-radius:14px; background:rgba(255,255,255,.72); }
+    .book-role-admin-row.has-draft { border-color:rgba(143,45,79,.45); box-shadow:0 0 0 2px rgba(143,45,79,.08); }
     .book-role-admin-row select { width:100%; border:2px solid var(--line); border-radius:12px; padding:10px 12px; background:#fff; }
+    .book-role-draft-note { min-height:15px; margin-top:3px; color:var(--berry); font-size:12px; font-weight:800; }
     .book-form-section { padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: rgba(255,255,255,.66); }
     .book-form-section h3 { margin: 0 0 12px; color: var(--brown); }
     .book-question-editor { display:grid; gap:12px; margin-top:14px; }
@@ -521,15 +639,39 @@
     .book-status-card { text-align:center; padding:28px 18px; }
     .book-public { --book-question-color:var(--brown); --book-answer-color:#6e4b12; text-align:center; display:grid; gap:clamp(12px,2vh,20px); align-content:center; min-height:300px; }
     .book-public h1 { margin:0; font-family:Georgia,serif; font-size:clamp(28px,3.6vw,56px); line-height:1.08; color:var(--book-question-color); text-wrap:balance; }
-    .display .grid.book-presentation-layout { grid-template-columns:minmax(0,1fr) minmax(210px,23%); grid-template-rows:minmax(0,1fr) auto; align-items:stretch !important; min-height:clamp(420px,62vh,690px); }
-    .display .book-presentation-layout #displayContent { grid-column:1 / -1; grid-row:1; display:grid; align-content:center; min-width:0; }
-    .display .book-presentation-layout #displayAsideV2 { grid-column:2; grid-row:2; align-self:end; }
-    .display .book-presentation-layout .book-public { width:min(1100px,92%); margin:0 auto; }
-    .display .book-presentation-layout .book-number-badge { width:clamp(125px,13vw,190px); height:clamp(112px,13vw,182px); }
-    .display .book-presentation-layout .book-number-badge span { font-size:clamp(72px,8vw,118px); }
-    .display .book-presentation-layout .book-number-badge span.multi-digit { font-size:clamp(60px,6.8vw,100px); }
-    .display .book-presentation-layout .book-answer-pill { min-width:min(300px,68vw); max-width:min(900px,70vw); }
-    .display .book-presentation-layout .display-question-metrics { width:100%; margin:8px 0 0; }
+    .display #displayStageV2.book-presentation-stage { height:100%; min-height:0; overflow:hidden; padding:clamp(12px,1.8vh,22px) clamp(14px,2.2vw,30px); }
+    .display .grid.book-presentation-layout { position:relative; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto; align-items:stretch !important; gap:clamp(8px,1.2vh,14px) clamp(14px,2vw,28px); height:100%; min-height:0; }
+    .display .book-presentation-layout #displayContent { grid-column:1 / -1; grid-row:1; display:grid; align-content:center; min-width:0; min-height:0; overflow:hidden; }
+    .display .book-presentation-layout #displayAsideV2 { display:contents; }
+    .display .book-presentation-layout #displayPhotoBlockV2 { display:none !important; }
+    .display .book-presentation-layout .book-public { width:min(1100px,96%); max-height:100%; min-height:0; margin:0 auto; gap:clamp(7px,1.05vh,14px); overflow:hidden; }
+    .display .book-presentation-layout .book-public h1 { font-size:clamp(27px,3.2vw,50px); line-height:1.04; }
+    .display .book-presentation-layout .book-step-prompt { font-size:clamp(17px,1.75vw,26px); line-height:1.18; }
+    .display .book-presentation-layout .book-number-badge { width:clamp(105px,10.5vw,165px); height:clamp(94px,10.5vw,158px); }
+    .display .book-presentation-layout .book-number-badge span { font-size:clamp(62px,6.9vw,104px); }
+    .display .book-presentation-layout .book-number-badge span.multi-digit { font-size:clamp(52px,5.9vw,88px); }
+    .display .book-presentation-layout .book-answer-pill { min-width:min(280px,68vw); max-width:min(900px,76vw); min-height:0; padding:clamp(11px,1.5vh,16px) clamp(22px,2.4vw,34px); }
+    .display .book-presentation-layout .book-answer-pill.medium { padding:clamp(10px,1.35vh,14px) clamp(20px,2.2vw,30px); font-size:clamp(22px,2.7vw,40px); }
+    .display .book-presentation-layout .book-answer-pill.long { padding:clamp(9px,1.15vh,12px) clamp(18px,1.9vw,26px); font-size:clamp(18px,2.05vw,30px); line-height:1.12; }
+    .display .book-presentation-layout .book-ingredients { gap:clamp(8px,1.1vw,14px); }
+    .display .book-presentation-layout .book-ingredients span { padding:clamp(10px,1.3vh,14px) clamp(15px,1.7vw,21px); font-size:clamp(19px,2.45vw,36px); }
+    .display .book-presentation-layout .book-metaphors { gap:clamp(8px,1.1vw,14px); }
+    .display .book-presentation-layout .book-metaphor { min-height:clamp(84px,10.5vh,120px); padding:clamp(10px,1.25vw,17px); border-radius:24px; }
+    .display .book-presentation-layout .book-metaphor strong { font-size:clamp(18px,1.75vw,27px); }
+    .display .book-presentation-layout .display-question-metrics { grid-column:1 / -1; grid-row:2; justify-self:center; width:min(500px,100%); margin:0; gap:clamp(8px,1vw,12px); }
+    .display .book-presentation-layout .display-question-metrics .metric { padding:clamp(7px,.85vh,10px) clamp(10px,1.2vw,15px); }
+    .display .book-presentation-layout .display-question-metrics .metric .muted { font-size:clamp(13px,1.05vw,16px); line-height:1.08; }
+    .display .book-presentation-layout .display-question-metrics .metric strong { font-size:clamp(21px,2.1vw,30px); line-height:1; }
+    .display #displayStageV2.book-reaction-stage { padding:clamp(7px,1vh,11px) clamp(12px,1.8vw,24px); }
+    .display .book-reaction-stage .book-public { gap:clamp(4px,.65vh,8px); }
+    .display .book-reaction-stage .book-reveal { gap:clamp(3px,.5vh,6px); padding:0; }
+    .display .book-reaction-stage .book-number-badge { width:clamp(72px,7vw,104px); height:clamp(65px,7vw,98px); margin-bottom:-4px; }
+    .display .book-reaction-stage .book-number-badge span { font-size:clamp(44px,4.7vw,70px); }
+    .display .book-reaction-stage .book-number-badge span.multi-digit { font-size:clamp(38px,4.1vw,61px); }
+    .display .book-reaction-stage .book-reveal .book-answer-pill { min-width:min(250px,60vw); max-width:min(760px,72vw); min-height:0; padding:clamp(6px,.75vh,9px) clamp(16px,1.8vw,24px); font-size:clamp(18px,2vw,30px); }
+    .display .book-reaction-stage .book-public-reactions { gap:clamp(6px,.75vh,9px) clamp(9px,1vw,13px); }
+    .display .book-reaction-stage .book-public-reactions h2 { margin:clamp(2px,.35vh,5px) 0; font-size:clamp(21px,2.25vw,34px); line-height:1.08; }
+    .display .book-reaction-stage .book-public-reaction { padding:clamp(7px,.9vh,11px) clamp(12px,1.5vw,18px); font-size:clamp(16px,1.65vw,24px); }
     .book-reveal h1 { margin:0; font-family:Georgia,serif; font-size:clamp(38px,5vw,76px); color:var(--book-question-color,var(--brown)); }
     .book-number-badge { position:relative; width:clamp(150px,16vw,245px); height:clamp(135px,16vw,235px); margin:0 auto -4px; display:grid; place-items:start center; isolation:isolate; }
     .book-number-badge img { position:absolute; z-index:1; inset:auto 0 0; width:100%; height:auto; pointer-events:none; }
@@ -578,7 +720,7 @@
       .color-settings { grid-template-columns: 1fr; }
       .book-check-grid, .book-reaction-grid, .book-metaphor-form-grid, .book-metaphors { grid-template-columns: 1fr; }
       .book-role-grid, .book-role-admin-row { grid-template-columns:1fr; }
-      .book-number-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+      .book-number-choice { flex-basis:calc(33.333% - 7px); }
       .book-metaphor-form-grid .wide { grid-column:auto; }
       .book-question-editor-row, .book-question-editor-copy { grid-template-columns:1fr; }
       .book-question-editor-actions { flex-direction:row; flex-wrap:wrap; }
@@ -1194,7 +1336,8 @@
             <div id="participantSlideTitle" class="question">${escapeHtml(current.title)}</div>
             ${visualInstruction ? `<p class="visual-blitz-instruction">${visualInstruction}</p><div id="participantVisualImagesV2" class="participant-visual-images"><p class="muted">Загружаю картинки…</p></div>` : ''}
             <form id="answerForm">
-              <div class="choices">${choicesMarkup(current.options, current.type)}</div>
+              ${selectionLimitHintMarkupV2(current)}
+              <div class="choices${current.useEventBookCount ? ' book-number-choices' : ''}"${current.useEventBookCount ? ` style="--book-choice-width:${bookParticipantChoiceWidthV2(current.options.length)}"` : ''}>${choicesMarkup(current.options, current.type, current.excludedBookNumber)}</div>
               <button id="submitButton" class="btn" type="submit" style="width:100%;margin-top:18px">Отправить ответ</button>
             </form>
             <div id="participantMessage" class="message"></div>
@@ -1203,6 +1346,7 @@
           document.getElementById('answerForm').addEventListener('submit', submitParticipantAnswer);
           document.getElementById('answerForm').addEventListener('change', () => {
             participantChoiceDirty = true;
+            updateParticipantSelectionLimitV2();
           });
           if (visualBlitz) {
             participantVisualMediaSlideIdV2 = '';
@@ -1249,7 +1393,7 @@
       const choices = document.querySelector('.choices');
       const shownOptions = Array.from(document.querySelectorAll('input[name="answer"]')).map(input => input.value);
       if (choices && JSON.stringify(shownOptions) !== JSON.stringify(current.options)) {
-        choices.innerHTML = choicesMarkup(current.options, current.type);
+        choices.innerHTML = choicesMarkup(current.options, current.type, current.excludedBookNumber);
         participantChoiceDirty = false;
         applyParticipantColorsV2(current);
       }
@@ -1262,7 +1406,7 @@
         });
       }
       const disabled = current.status !== 'open' || participantAnswerSubmitted;
-      document.querySelectorAll('input[name="answer"]').forEach(input => input.disabled = disabled);
+      updateParticipantSelectionLimitV2();
       const submit = document.getElementById('submitButton');
       if (submit) submit.disabled = disabled;
       if (participantAnswerSubmitted) setText('participantMessage', 'Ответ принят.');
@@ -1323,7 +1467,7 @@
           else if (bookRoleDraftStepV2 === 'listener_confirm') body = bookListenerConfirmMarkupV2();
           else body = bookRoleChoiceMarkupV2();
         } else if (role === 'listener') {
-          body = '<div class="book-status-card"><div class="eyebrow">Книжная визитка</div><h1>Вы участвуете как слушатель</h1><p class="muted">Смотрите представления на большом экране. После раскрытия каждой книги здесь появится возможность оставить реакцию.</p></div>';
+          body = `<div class="book-status-card"><div class="eyebrow">Книжная визитка</div><h1>${data.joinedAsLateListener ? 'Вы присоединились как слушатель' : 'Вы участвуете как слушатель'}</h1><p class="muted">Смотрите представления на большом экране. После раскрытия каждой книги здесь появится возможность оставить реакцию.</p></div>`;
         } else {
           body = data.bookCardEditable
             ? bookCardFormMarkupV2(card, current.bookQuestions)
@@ -1487,21 +1631,89 @@
     }
 
     function bindBookCardFormV2(form) {
+      const draftRestored = restoreBookCardDraftV2(form);
       const ingredientOther = document.getElementById('bookIngredientOtherToggleV2');
-      if (ingredientOther) ingredientOther.addEventListener('change', () => {
-        const otherField = document.getElementById('bookIngredientOtherV2');
-        if (otherField) otherField.hidden = !ingredientOther.checked;
-      });
+      if (ingredientOther) ingredientOther.addEventListener('change', syncBookCardOtherFieldsV2);
       form.querySelectorAll('input[name="bookIngredientV2"]').forEach(input => input.addEventListener('change', event => {
         const selected = form.querySelectorAll('input[name="bookIngredientV2"]:checked').length + (ingredientOther && ingredientOther.checked ? 1 : 0);
         if (selected > 3) { event.currentTarget.checked = false; setText('bookParticipantMessageV2', 'Можно выбрать не больше трёх ингредиентов.'); }
       }));
-      const aftertasteOther = document.getElementById('bookAftertasteOtherToggleV2');
-      form.querySelectorAll('input[name="bookAftertasteV2"]').forEach(input => input.addEventListener('change', () => {
-        const otherField = document.getElementById('bookAftertasteOtherV2');
-        if (otherField) otherField.hidden = !(aftertasteOther && aftertasteOther.checked);
-      }));
+      form.querySelectorAll('input[name="bookAftertasteV2"]').forEach(input => input.addEventListener('change', syncBookCardOtherFieldsV2));
+      syncBookCardOtherFieldsV2();
+      form.addEventListener('input', () => scheduleBookCardDraftSaveV2(form));
+      form.addEventListener('change', () => scheduleBookCardDraftSaveV2(form));
       form.addEventListener('submit', submitBookCardV2);
+      if (draftRestored) setText('bookParticipantMessageV2', 'Восстановлен черновик визитки с этого телефона.');
+    }
+
+    function bookCardDraftStorageKeyV2(form) {
+      const moduleId = String((current && (current.activeSlideId || current.slideId)) || 'book-card');
+      const numberField = form && form.querySelector ? form.querySelector('#bookNumberV2') : null;
+      const bookNumber = numberField ? String(numberField.value || '') : '';
+      return `kp_book_card_draft_v1_${CONFIG.eventId}_${participantToken}_${moduleId}_${bookNumber}`;
+    }
+
+    function bookCardDraftFieldKeyV2(field) {
+      if (!field) return '';
+      if (field.id) return `id:${field.id}`;
+      if (field.dataset && field.dataset.bookExtraQuestion) return `extra:${field.dataset.bookExtraQuestion}`;
+      if (field.name) return `name:${field.name}:${String(field.value || '')}`;
+      return '';
+    }
+
+    function collectBookCardDraftV2(form) {
+      const fields = {};
+      form.querySelectorAll('input, textarea, select').forEach(field => {
+        const key = bookCardDraftFieldKeyV2(field);
+        if (!key || field.type === 'submit' || field.type === 'button') return;
+        fields[key] = field.type === 'checkbox' || field.type === 'radio'
+          ? Boolean(field.checked) : String(field.value || '');
+      });
+      return { version: 1, savedAt: Date.now(), fields: fields };
+    }
+
+    function saveBookCardDraftV2(form) {
+      if (!form || !document.body.contains(form)) return;
+      try { localStorage.setItem(bookCardDraftStorageKeyV2(form), JSON.stringify(collectBookCardDraftV2(form))); }
+      catch (_) {}
+    }
+
+    function scheduleBookCardDraftSaveV2(form) {
+      clearTimeout(bookCardDraftSaveTimerV2);
+      bookCardDraftSaveTimerV2 = setTimeout(() => saveBookCardDraftV2(form), 180);
+    }
+
+    function restoreBookCardDraftV2(form) {
+      let draft = null;
+      try { draft = JSON.parse(localStorage.getItem(bookCardDraftStorageKeyV2(form)) || 'null'); }
+      catch (_) { draft = null; }
+      if (!draft || Number(draft.version) !== 1 || !draft.fields || typeof draft.fields !== 'object') return false;
+      let restored = false;
+      form.querySelectorAll('input, textarea, select').forEach(field => {
+        const key = bookCardDraftFieldKeyV2(field);
+        if (!key || !Object.prototype.hasOwnProperty.call(draft.fields, key)) return;
+        if (field.type === 'checkbox' || field.type === 'radio') field.checked = Boolean(draft.fields[key]);
+        else field.value = String(draft.fields[key] || '');
+        restored = true;
+      });
+      syncBookCardOtherFieldsV2();
+      return restored;
+    }
+
+    function clearBookCardDraftV2(form) {
+      clearTimeout(bookCardDraftSaveTimerV2);
+      bookCardDraftSaveTimerV2 = null;
+      try { localStorage.removeItem(bookCardDraftStorageKeyV2(form)); }
+      catch (_) {}
+    }
+
+    function syncBookCardOtherFieldsV2() {
+      const ingredientToggle = document.getElementById('bookIngredientOtherToggleV2');
+      const ingredientField = document.getElementById('bookIngredientOtherV2');
+      if (ingredientField) ingredientField.hidden = !(ingredientToggle && ingredientToggle.checked);
+      const aftertasteToggle = document.getElementById('bookAftertasteOtherToggleV2');
+      const aftertasteField = document.getElementById('bookAftertasteOtherV2');
+      if (aftertasteField) aftertasteField.hidden = !(aftertasteToggle && aftertasteToggle.checked);
     }
 
     async function submitBookCardV2(event) {
@@ -1550,6 +1762,7 @@
           data = await callRuntimeV2('getParticipantState', CONFIG.eventId, CONFIG.token, participantToken);
         }
         if (!data || !data.state) throw new Error('Не удалось подтвердить сохранение. Нажмите кнопку ещё раз.');
+        clearBookCardDraftV2(form);
         bookParticipantViewKeyV2 = '';
         renderBookParticipantV2(data);
         setText('bookParticipantMessageV2', 'Визитка сохранена. До начала её представления вы можете вернуться и изменить ответы.');
@@ -1677,9 +1890,50 @@
       if (input) input.style.color = answerColor;
     }
 
-    function choicesMarkup(options, type) {
+    function choicesMarkup(options, type, excludedBookNumber) {
       const inputType = isMultipleChoiceType(type) ? 'checkbox' : 'radio';
-      return options.map((option, index) => `<div class="choice"><input type="${inputType}" name="answer" id="answer${index}" value="${escapeHtml(option)}"><label for="answer${index}">${escapeHtml(option)}</label></div>`).join('');
+      const excluded = String(excludedBookNumber || '');
+      return options.map((option, index) => {
+        const ownBook = excluded && String(option) === excluded;
+        return `<div class="choice${ownBook ? ' choice-own-book' : ''}"><input type="${inputType}" name="answer" id="answer${index}" value="${escapeHtml(option)}"${ownBook ? ' disabled data-excluded-own-book="true"' : ''}><label for="answer${index}">${escapeHtml(option)}${ownBook ? '<span class="choice-own-book-note">Ваша книга</span>' : ''}</label></div>`;
+      }).join('');
+    }
+
+    function participantMaxSelectionsV2(state) {
+      if (!state || (state.type !== 'multiple_choice' && state.type !== 'quiz_multiple')) return 0;
+      const limit = Math.floor(Number(state.maxSelections));
+      return limit >= 1 && limit <= (Array.isArray(state.options) ? state.options.length : 0) ? limit : 0;
+    }
+
+    function selectionLimitHintMarkupV2(state) {
+      const limit = participantMaxSelectionsV2(state);
+      if (!limit) return '';
+      const word = limit === 1 ? 'варианта' : 'вариантов';
+      return `<p id="participantSelectionLimitV2" class="choice-limit-hint">Можно выбрать не больше ${limit} ${word}. Выбрано: 0 из ${limit}.</p>`;
+    }
+
+    function updateParticipantSelectionLimitV2() {
+      const inputs = Array.from(document.querySelectorAll('input[name="answer"]'));
+      if (!inputs.length) return;
+      const limit = participantMaxSelectionsV2(current);
+      const selected = inputs.filter(input => input.checked).length;
+      const locked = current.status !== 'open' || participantAnswerSubmitted;
+      inputs.forEach(input => {
+        const ownBook = input.dataset.excludedOwnBook === 'true';
+        input.disabled = ownBook || locked || Boolean(limit && selected >= limit && !input.checked);
+      });
+      const hint = document.getElementById('participantSelectionLimitV2');
+      if (hint && limit) {
+        const word = limit === 1 ? 'варианта' : 'вариантов';
+        hint.textContent = `Можно выбрать не больше ${limit} ${word}. Выбрано: ${selected} из ${limit}.`;
+      }
+    }
+
+    function bookParticipantChoiceWidthV2(count) {
+      const total = Math.max(1, Number(count) || 1);
+      if (total === 1) return '70%';
+      if (total === 2) return 'calc(50% - 5px)';
+      return 'calc(33.333% - 7px)';
     }
 
     function renderDisplay() {
@@ -1799,30 +2053,56 @@
       // this keeps the board symmetric and prevents labels from breaking into
       // individual syllables under narrow vertical columns.
       const numericOptions = allOptions.length > 0 && allOptions.every(option => /^\d+$/.test(String(option).trim()));
-      const horizontal = allOptions.length >= 9 && !numericOptions;
-      const options = state.type === 'multiple_choice' || horizontal
+      const rankedMultipleChoice = state.type === 'multiple_choice' && !numericOptions;
+      const horizontal = (rankedMultipleChoice || allOptions.length >= 9) && !numericOptions;
+      const originalOrder = new Map(allOptions.map((option, index) => [option, index]));
+      const options = (state.type === 'multiple_choice' || horizontal
         ? allOptions.filter(option => (counts[option] || 0) > 0)
-        : allOptions;
+        : allOptions).sort((left, right) => rankedMultipleChoice
+          ? (counts[right] || 0) - (counts[left] || 0) || originalOrder.get(left) - originalOrder.get(right)
+          : originalOrder.get(left) - originalOrder.get(right));
+      const hiddenResultCount = id === 'displayBars' && rankedMultipleChoice && options.length > 6 ? options.length - 6 : 0;
+      const renderedOptions = hiddenResultCount ? options.slice(0, 6) : options;
+      const density = renderedOptions.length >= 13 ? 'ultra-dense'
+        : (renderedOptions.length >= 10 ? 'dense'
+          : (renderedOptions.length >= 7 ? 'compact'
+            : (renderedOptions.length >= 4 ? 'balanced' : 'spacious')));
       container.classList.toggle('horizontal-bars', horizontal);
+      container.classList.toggle('horizontal-spacious', horizontal && density === 'spacious');
+      container.classList.toggle('horizontal-balanced', horizontal && density === 'balanced');
+      container.classList.toggle('horizontal-compact', horizontal && density === 'compact');
+      container.classList.toggle('horizontal-dense', horizontal && density === 'dense');
+      container.classList.toggle('horizontal-ultra-dense', horizontal && density === 'ultra-dense');
+      container.classList.toggle('book-number-result-bars', Boolean(state.useEventBookCount) && !horizontal);
+      container.classList.toggle('has-hidden-results', hiddenResultCount > 0);
       if (container.style && container.style.setProperty) {
-        container.style.setProperty('--bar-count', String(Math.max(options.length, 1)));
-        container.style.setProperty('--horizontal-columns', String(horizontal && options.length >= 5 ? 2 : 1));
+        container.style.setProperty('--bar-count', String(Math.max(renderedOptions.length, 1)));
+        const horizontalColumns = hiddenResultCount ? 3 : (renderedOptions.length <= 3 ? Math.max(renderedOptions.length, 1) : (renderedOptions.length >= 7 ? 3 : 2));
+        container.style.setProperty('--horizontal-columns', String(horizontal ? horizontalColumns : 1));
+        container.style.setProperty('--horizontal-rows', String(horizontal ? Math.max(1, Math.ceil(renderedOptions.length / horizontalColumns)) : 1));
+        const columnFillWidth = renderedOptions.length <= 1 ? '160px' : (renderedOptions.length === 2 ? '132px' : (renderedOptions.length === 3 ? '96px' : '54px'));
+        container.style.setProperty('--column-fill-width', columnFillWidth);
       }
-      if (!options.length) {
+      if (!renderedOptions.length) {
         container.innerHTML = '<p class="muted">Пока нет выбранных ответов.</p>';
         return;
       }
-      const maximum = Math.max(...options.map(option => counts[option] || 0), 1);
-      const largestCount = Math.max(...options.map(option => counts[option] || 0), 0);
+      const maximum = Math.max(...renderedOptions.map(option => counts[option] || 0), 1);
+      const largestCount = Math.max(...renderedOptions.map(option => counts[option] || 0), 0);
       const highlight = allowPopularHighlight && state.highlightPopular && largestCount > 0;
+      const cloudRanks = new Map(highlight && rankedMultipleChoice
+        ? renderedOptions.slice(0, 3).map((option, index) => [option, index + 1])
+        : []);
       if (horizontal) {
-        container.innerHTML = options.map(option => {
+        container.innerHTML = renderedOptions.map(option => {
           const count = counts[option] || 0;
           const width = Math.max(8, Math.round(count * 100 / maximum));
-          const popularClass = highlight && count === largestCount ? ' popular-answer' : '';
-          return `<div class="horizontal-result"><div class="horizontal-result-label${popularClass}">${escapeHtml(option)}</div><div class="horizontal-result-track"><div class="horizontal-result-fill" style="width:${width}%"></div></div><div class="horizontal-result-count">${count}</div></div>`;
-        }).join('');
-      } else container.innerHTML = options.map(option => {
+          const cloudRank = cloudRanks.get(option) || 0;
+          const popularClass = highlight && (cloudRank > 0 || count === largestCount) ? ' popular-answer' : '';
+          const cardClass = cloudRank ? ` cloud-winner cloud-winner-${cloudRank}` : '';
+          return `<div class="horizontal-result${cardClass}"${cloudRank ? ` data-rank="${cloudRank}"` : ''}><div class="horizontal-result-label${popularClass}">${escapeHtml(option)}</div><div class="horizontal-result-track"><div class="horizontal-result-fill" style="width:${width}%"></div></div><div class="horizontal-result-count">${count}</div></div>`;
+        }).join('') + (hiddenResultCount ? `<div class="hidden-results-note">Ещё ${hiddenResultCount} ${hiddenResultCount === 1 ? 'вариант' : (hiddenResultCount < 5 ? 'варианта' : 'вариантов')} тоже получили голоса</div>` : '');
+      } else container.innerHTML = renderedOptions.map(option => {
         const count = counts[option] || 0;
         const height = count ? Math.max(8, Math.round(count * 100 / maximum)) : 0;
         const popularClass = highlight && count === largestCount ? ' popular-answer' : '';
@@ -1926,13 +2206,19 @@
     let participantStateAppliedV2 = 0;
     let participantRecoveryInFlightV2 = false;
     let participantRecoveryBoundV2 = false;
+    let participantDeviceIdentityV2 = null;
+    let bookCardDraftSaveTimerV2 = null;
+    let pendingParticipantAdminActionV2 = '';
     let conductStateRequestV2 = 0;
     let conductStateAppliedV2 = 0;
     let displayStateRequestV2 = 0;
     let displayStateAppliedV2 = 0;
+    let displayReconnectQrTimerV2 = null;
+    const PRESENTER_NAVIGATION_TIMEOUT_MS_V2 = 15000;
     let liveRevisionAppliedV2 = 0;
     let imageOptionDraftsV2 = [];
     let bookQuestionDraftsV2 = [];
+    const bookRoleDraftsV2 = new Map();
     let displayOptionImagesV2 = [];
     let participantVisualMediaRequestV2 = 0;
     let participantVisualMediaSlideIdV2 = '';
@@ -1988,6 +2274,39 @@
       });
     }
 
+    function presenterNavigationCallV2(name, ...args) {
+      return new Promise((resolve, reject) => {
+        let finished = false;
+        const timer = setTimeout(() => {
+          if (finished) return;
+          finished = true;
+          const error = new Error('Переключение слайда заняло больше 15 секунд.');
+          error.code = 'PRESENTER_NAVIGATION_TIMEOUT';
+          reject(error);
+        }, PRESENTER_NAVIGATION_TIMEOUT_MS_V2);
+        callRuntimeV2(name, ...args).then(value => {
+          if (finished) return;
+          finished = true;
+          clearTimeout(timer);
+          resolve(value);
+        }).catch(error => {
+          if (finished) return;
+          finished = true;
+          clearTimeout(timer);
+          reject(error);
+        });
+      });
+    }
+
+    async function resyncPresenterAfterNavigationTimeoutV2() {
+      const refreshed = await refreshConductV2();
+      if (refreshed) {
+        setText('conductMessage', 'Связь восстановлена. Пульт показывает слайд, который действительно открыт на доске.');
+      } else {
+        setText('conductMessage', 'Кнопки снова активны. Связь ещё восстанавливается — сверьте слайд с доской перед повторным нажатием.');
+      }
+    }
+
     async function callLiveStateV2(name, ...args) {
       // A timed-out google.script.run call continues on Google's server and
       // cannot be cancelled by the page. An immediate retry therefore doubles
@@ -2035,6 +2354,79 @@
     function createParticipantTokenV2() {
       if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
       return `kp-participant-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    }
+
+    function participantHashV2(value, seed) {
+      let hash = Number(seed || 2166136261) >>> 0;
+      const text = String(value || '');
+      for (let index = 0; index < text.length; index += 1) {
+        hash ^= text.charCodeAt(index);
+        hash = Math.imul(hash, 16777619) >>> 0;
+      }
+      return hash.toString(16).padStart(8, '0');
+    }
+
+    function participantCanvasSignatureV2() {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 280;
+        canvas.height = 52;
+        const context = canvas.getContext('2d');
+        context.textBaseline = 'alphabetic';
+        context.fillStyle = '#8b2346';
+        context.font = '17px Georgia, serif';
+        context.fillText('Книжный пульт 2026', 8, 24);
+        context.fillStyle = 'rgba(72,99,60,.72)';
+        context.font = '13px Arial, sans-serif';
+        context.fillText('Литературные пироги', 31, 43);
+        return canvas.toDataURL();
+      } catch (_) { return ''; }
+    }
+
+    function participantWebGlSignatureV2() {
+      try {
+        const canvas = document.createElement('canvas');
+        const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+        if (!gl) return '';
+        const extension = gl.getExtension('WEBGL_debug_renderer_info');
+        const renderer = extension ? gl.getParameter(extension.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+        const vendor = extension ? gl.getParameter(extension.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR);
+        return `${vendor || ''}|${renderer || ''}`;
+      } catch (_) { return ''; }
+    }
+
+    function participantDeviceLabelV2() {
+      const ua = String(navigator.userAgent || '');
+      const system = /iPad/i.test(ua) ? 'iPad'
+        : (/iPhone/i.test(ua) ? 'iPhone'
+          : (/Android/i.test(ua) ? 'Android'
+            : (/Windows/i.test(ua) ? 'Windows' : 'Устройство')));
+      const browser = /SamsungBrowser/i.test(ua) ? 'Samsung Internet'
+        : (ua.includes('Edg/') ? 'Edge'
+          : (ua.includes('Chrome/') ? 'Chrome'
+            : (ua.includes('Safari/') ? 'Safari' : 'браузер')));
+      return `${system} · ${browser}`;
+    }
+
+    function getParticipantDeviceIdentityV2() {
+      if (participantDeviceIdentityV2) return participantDeviceIdentityV2;
+      const width = Math.min(Number(screen.width || 0), Number(screen.height || 0));
+      const height = Math.max(Number(screen.width || 0), Number(screen.height || 0));
+      let timezone = '';
+      try { timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (_) {}
+      const parts = [
+        CONFIG.eventId || '', navigator.userAgent || '', navigator.platform || '',
+        navigator.language || '', (navigator.languages || []).join(','), timezone,
+        width, height, screen.colorDepth || '', window.devicePixelRatio || '',
+        navigator.maxTouchPoints || '', navigator.hardwareConcurrency || '', navigator.deviceMemory || '',
+        participantCanvasSignatureV2(), participantWebGlSignatureV2()
+      ];
+      const raw = parts.join('|');
+      participantDeviceIdentityV2 = {
+        key: `kp-device-v1-${participantHashV2(raw, 2166136261)}${participantHashV2(raw, 2246822519)}`,
+        label: participantDeviceLabelV2()
+      };
+      return participantDeviceIdentityV2;
     }
 
     function pollingDelayV2(mode) {
@@ -2219,6 +2611,7 @@
             <label class="field"><span class="required">Режим</span><select id="newEventMode"><option value="poll">Опрос</option><option value="quiz">Викторина</option><option value="book_card">Книжная визитка</option></select></label>
             <label class="field"><span class="required">Название</span><input id="newEventTitle" maxlength="160" required></label>
             <label class="field"><span class="required">Дата</span><input id="newEventDate" type="date" required></label>
+            <label class="field"><span class="required">Количество книг</span><input id="newEventBookCount" type="number" min="1" max="15" value="15" required><small class="muted">От 1 до 15. Это число будет использоваться в книжной визитке и в привязанных слайдах выбора книги.</small></label>
             <label class="field"><span class="required">Описание</span><textarea id="newEventDescription" maxlength="2000" required></textarea></label>
             <div class="actions"><button class="btn success" type="submit">Создать</button><button id="cancelCreateEvent" class="btn secondary" type="button">Отмена</button></div>
             <div id="createEventMessage" class="message"></div>
@@ -2284,6 +2677,7 @@
         mode: document.getElementById('newEventMode').value,
         title: document.getElementById('newEventTitle').value,
         date: document.getElementById('newEventDate').value,
+        bookCount: document.getElementById('newEventBookCount').value,
         description: document.getElementById('newEventDescription').value
       };
       setFormDisabledV2(form, true);
@@ -2353,6 +2747,7 @@
       const event = data.event;
       const locked = event.status === 'running';
       const bookCardMode = event.mode === 'book_card';
+      const bookCountLocked = locked || Number(event.participantCount || 0) > 0 || Number(event.responseCount || 0) > 0;
       pageShellV2(`${topV2('Мероприятие', event.title, `<a class="btn secondary" href="${escapeHtml(data.links.home)}">Мои мероприятия</a>`)}
         <section class="card">
           <div class="simple-top"><div><h1 class="page-title">${escapeHtml(event.title)}</h1>
@@ -2369,6 +2764,7 @@
           <form id="eventForm" class="form-stack" style="margin-top:18px">
             <label class="field"><span class="required">Название</span><input id="eventTitle" maxlength="160" value="${escapeHtml(event.title)}" ${locked ? 'disabled' : ''}></label>
             <label class="field"><span class="required">Дата</span><input id="eventDate" type="date" value="${escapeHtml(event.date)}" ${locked ? 'disabled' : ''}></label>
+            <label class="field"><span class="required">Количество книг</span><input id="eventBookCount" type="number" min="1" max="15" value="${Number(event.bookCount || 15)}" ${bookCountLocked ? 'disabled' : ''}><small class="muted">От 1 до 15. Менять можно до начала заполнения. Если поле заблокировано, сначала очистите результаты мероприятия.</small></label>
             <label class="field"><span class="required">Описание</span><textarea id="eventDescription" maxlength="2000" ${locked ? 'disabled' : ''}>${escapeHtml(event.description)}</textarea></label>
             ${locked ? '' : '<div class="actions"><button class="btn" type="submit">Сохранить изменения</button></div>'}
             <div id="eventMessage" class="message"></div>
@@ -2476,12 +2872,18 @@
         const updated = await call('saveEvent', CONFIG.key, CONFIG.eventId, {
           title: document.getElementById('eventTitle').value,
           date: document.getElementById('eventDate').value,
+          bookCount: document.getElementById('eventBookCount').value,
           description: document.getElementById('eventDescription').value
         });
         pageDataV2.event = updated;
         setText('eventMessage', 'Изменения сохранены.');
       } catch (error) { setText('eventMessage', error.message); }
-      finally { setFormDisabledV2(form, false); }
+      finally {
+        setFormDisabledV2(form, false);
+        const countField = document.getElementById('eventBookCount');
+        if (countField && pageDataV2 && pageDataV2.event &&
+          (Number(pageDataV2.event.participantCount || 0) > 0 || Number(pageDataV2.event.responseCount || 0) > 0)) countField.disabled = true;
+      }
     }
 
     async function startEventFromPageV2() {
@@ -2608,7 +3010,16 @@
               <div id="bookQuestionEditorV2" class="book-question-editor"></div>
               <button id="addBookQuestionV2" class="btn secondary" type="button">+ Добавить свободный вопрос</button>
             </section>
+            <label id="useEventBookCountFieldV2" class="toggle-field" hidden>
+              <span class="toggle-row"><span>Номера книг — брать из настроек мероприятия</span><span class="toggle-control"><input id="useEventBookCountV2" type="checkbox" ${slide.useEventBookCount ? 'checked' : ''}><span class="toggle-track"></span></span></span>
+              <small class="muted">При изменении количества книг варианты этого слайда автоматически станут от 1 до заданного числа.</small>
+            </label>
+            <label id="excludeOwnBookFieldV2" class="toggle-field" hidden>
+              <span class="toggle-row"><span>Не разрешать участнику выбирать свою книгу</span><span class="toggle-control"><input id="excludeOwnBookV2" type="checkbox" ${slide.excludeOwnBook ? 'checked' : ''}><span class="toggle-track"></span></span></span>
+              <small class="muted">У книжного проводника его номер останется видимым, но будет неактивным с пометкой «Ваша книга». Слушатели смогут выбирать любой номер.</small>
+            </label>
             <label id="slideOptionsFieldV2" class="field"><span id="slideOptionsLabelV2" class="required">Варианты — по одному в строке</span><textarea id="slideOptionsV2">${escapeHtml((slide.options || []).join('\n'))}</textarea></label>
+            <label id="maxSelectionsFieldV2" class="field" hidden><span>Можно выбрать не больше</span><select id="maxSelectionsV2">${maxSelectionOptionsMarkupV2(slide.maxSelections, (slide.options || []).length)}</select><small class="muted">Оставьте «Без ограничения», если участник может отметить любое количество вариантов.</small></label>
             <section id="imageOptionsFieldV2" class="toggle-field" hidden>
               <strong>Картинки-варианты</strong>
               <input id="imageOptionsInputV2" type="file" accept="image/jpeg,image/png,image/webp" multiple>
@@ -2623,8 +3034,8 @@
               <small class="muted">За каждый правильный выбор начисляется 1 балл, за ошибочный выбор вычитается 1 балл. Итог за вопрос не может быть меньше нуля.</small>
             </section>
             <label id="highlightPopularFieldV2" class="toggle-field">
-              <span class="toggle-row"><span>Выделять самые популярные ответы</span><span class="toggle-control"><input id="highlightPopularV2" type="checkbox" ${slide.highlightPopular ? 'checked' : ''}><span class="toggle-track"></span></span></span>
-              <small class="muted">После показа результатов лидирующие варианты станут крупнее.</small>
+              <span class="toggle-row"><span>Мягко выделять три самых популярных ответа</span><span class="toggle-control"><input id="highlightPopularV2" type="checkbox" ${slide.highlightPopular ? 'checked' : ''}><span class="toggle-track"></span></span></span>
+              <small class="muted">После показа результатов три лидирующих варианта получат цветную подсветку и метки 1–2–3.</small>
             </label>
             <section class="toggle-field">
               <strong>Цвет текста</strong>
@@ -2639,6 +3050,8 @@
             <section id="slidePhotoFieldV2" class="toggle-field">
               <strong>Фото для этого слайда</strong>
               <input id="slidePhotoInputV2" type="file" accept="image/jpeg,image/png,image/webp">
+              <label class="toggle-row"><span>Мягко вписать изображение в фон слайда</span><span class="toggle-control"><input id="softPhotoEdgesV2" type="checkbox" ${slide.softPhotoEdges !== false ? 'checked' : ''}><span class="toggle-track"></span></span></label>
+              <small class="muted">Края фотографии плавно растворятся в фоне. Отключите, если важные детали находятся у самого края.</small>
               <div class="file-actions"><button id="removeSlidePhotoV2" class="btn secondary" type="button">Убрать фото</button><span id="slidePhotoNoteV2" class="file-note">${slide.hasPhoto ? 'Фото загружено' : 'Фото не выбрано'}</span></div>
               <img id="slidePhotoPreviewV2" class="media-preview" alt="Предпросмотр фото" hidden>
             </section>
@@ -2680,10 +3093,15 @@
       renderImageOptionEditorV2();
       renderBookQuestionEditorV2();
       document.getElementById('slideTypeV2').addEventListener('change', onSlideTypeChangedV2);
-      document.getElementById('slideOptionsV2').addEventListener('input', () => renderQuizCorrectOptionsV2());
+      document.getElementById('useEventBookCountV2').addEventListener('change', updateEventBookCountBindingV2);
+      document.getElementById('slideOptionsV2').addEventListener('input', () => {
+        renderQuizCorrectOptionsV2();
+        refreshMaxSelectionOptionsV2();
+      });
       document.getElementById('imageOptionsInputV2').addEventListener('change', selectImageOptionsV2);
       document.getElementById('addBookQuestionV2').addEventListener('click', addBookQuestionV2);
       document.getElementById('slidePhotoInputV2').addEventListener('change', event => selectSlideImageV2(event, 'photo'));
+      document.getElementById('softPhotoEdgesV2').addEventListener('change', updatePhotoEdgePreviewV2);
       document.getElementById('slideBackgroundInputV2').addEventListener('change', event => selectSlideImageV2(event, 'background'));
       document.getElementById('slideAudioInputV2').addEventListener('change', selectSlideAudioV2);
       document.getElementById('slideVideoInputV2').addEventListener('change', selectSlideVideoV2);
@@ -2709,6 +3127,7 @@
           const preview = document.getElementById('slidePhotoPreviewV2');
           preview.src = media.photo;
           preview.hidden = false;
+          updatePhotoEdgePreviewV2();
           setText('slidePhotoNoteV2', 'Фото загружено');
         }
         if (media.background && !slideBackgroundDataV2 && !slideBackgroundRemoveV2) {
@@ -2766,7 +3185,12 @@
       const quizResults = type === 'quiz_results';
       const interstitial = type === 'interstitial';
       const bookCardTheme = Boolean(pageDataV2 && pageDataV2.event && pageDataV2.event.mode === 'book_card' && title);
+      const canUseEventBookCount = type === 'single_choice' || type === 'multiple_choice';
+      const canLimitSelections = type === 'multiple_choice' || type === 'quiz_multiple';
       document.getElementById('slideOptionsFieldV2').hidden = !choice || imageChoice;
+      document.getElementById('maxSelectionsFieldV2').hidden = !canLimitSelections;
+      document.getElementById('useEventBookCountFieldV2').hidden = !canUseEventBookCount;
+      document.getElementById('excludeOwnBookFieldV2').hidden = true;
       document.getElementById('imageOptionsFieldV2').hidden = !imageChoice;
       document.getElementById('visualBlitzModeFieldV2').hidden = !visualBlitz;
       document.getElementById('highlightPopularFieldV2').hidden = !choice || quiz || imageChoice;
@@ -2797,6 +3221,7 @@
       setText('slideAudioTitleV2', title ? 'Музыка титульного слайда' : (bookModule ? 'Музыка модуля «Книжная визитка»' : (interstitial ? 'Музыка промежуточного слайда' : (quizResults ? 'Музыка итогового экрана' : 'Музыка вопроса'))));
       updateSlideAudioHelpV2();
       updateApplyBackgroundButtonV2();
+      updateEventBookCountBindingV2();
     }
 
     function onSlideTypeChangedV2() {
@@ -2812,11 +3237,37 @@
         document.getElementById('quizTextCorrectAnswersV2').value = '';
         document.getElementById('visualBlitzModeV2').value = 'find_correct';
         document.getElementById('highlightPopularV2').checked = false;
+        document.getElementById('useEventBookCountV2').checked = false;
+        document.getElementById('excludeOwnBookV2').checked = false;
+        document.getElementById('maxSelectionsV2').value = '0';
       }
       toggleSlideFieldsV2();
       renderQuizCorrectOptionsV2([]);
       renderImageOptionEditorV2();
       renderBookQuestionEditorV2();
+    }
+
+    function eventBookOptionsClientV2() {
+      const count = Math.max(1, Math.min(15, Number(pageDataV2 && pageDataV2.event && pageDataV2.event.bookCount) || 15));
+      return Array.from({ length: count }, (_, index) => String(index + 1));
+    }
+
+    function updateEventBookCountBindingV2() {
+      const toggle = document.getElementById('useEventBookCountV2');
+      const options = document.getElementById('slideOptionsV2');
+      const label = document.getElementById('slideOptionsLabelV2');
+      if (!toggle || !options || !label) return;
+      const type = document.getElementById('slideTypeV2').value;
+      const eligible = type === 'single_choice' || type === 'multiple_choice';
+      const bound = eligible && toggle.checked;
+      if (bound) options.value = eventBookOptionsClientV2().join('\n');
+      options.disabled = bound;
+      const excludeField = document.getElementById('excludeOwnBookFieldV2');
+      const excludeToggle = document.getElementById('excludeOwnBookV2');
+      if (excludeField) excludeField.hidden = !bound;
+      if (excludeToggle && !bound) excludeToggle.checked = false;
+      setText('slideOptionsLabelV2', bound ? 'Номера книг — создаются автоматически' : 'Варианты — по одному в строке *');
+      refreshMaxSelectionOptionsV2();
     }
 
     function renderBookQuestionEditorV2() {
@@ -2885,6 +3336,26 @@
       if (isVisualBlitzTypeV2(type)) return { title: 'Найдите нужные изображения', options: [] };
       if (isImageChoiceTypeV2(type)) return { title: 'Новый вопрос с картинками', options: [] };
       return { title: (type === 'multiple_choice' || type === 'quiz_multiple') ? 'Новый вопрос с несколькими вариантами' : 'Новый вопрос', options: ['Вариант 1', 'Вариант 2'] };
+    }
+
+    function maxSelectionOptionsMarkupV2(selectedValue, optionCount) {
+      const maximum = Math.max(1, Math.min(15, Number(optionCount) || 15));
+      const requested = Math.max(0, Math.min(15, Number(selectedValue) || 0));
+      const selected = requested > maximum ? maximum : requested;
+      const values = ['<option value="0"' + (selected === 0 ? ' selected' : '') + '>Без ограничения</option>'];
+      for (let limit = 1; limit <= maximum; limit += 1) {
+        values.push(`<option value="${limit}"${selected === limit ? ' selected' : ''}>${limit}</option>`);
+      }
+      return values.join('');
+    }
+
+    function refreshMaxSelectionOptionsV2() {
+      const select = document.getElementById('maxSelectionsV2');
+      const options = document.getElementById('slideOptionsV2');
+      if (!select || !options) return;
+      const count = options.value.split('\n').map(value => value.trim()).filter(Boolean).length;
+      const selected = Number(select.value) || 0;
+      select.innerHTML = maxSelectionOptionsMarkupV2(selected, count);
     }
 
     function isQuizTypeV2(type) {
@@ -3000,6 +3471,10 @@
           : [],
         audioMode: type === 'title' || type === 'book_card_module' || type === 'interstitial' ? document.getElementById('slideAudioModeV2').value : 'title',
         options: document.getElementById('slideOptionsV2').value.split('\n').map(value => value.trim()).filter(Boolean),
+        useEventBookCount: (type === 'single_choice' || type === 'multiple_choice') && document.getElementById('useEventBookCountV2').checked,
+        excludeOwnBook: (type === 'single_choice' || type === 'multiple_choice') && document.getElementById('useEventBookCountV2').checked && document.getElementById('excludeOwnBookV2').checked,
+        maxSelections: type === 'multiple_choice' || type === 'quiz_multiple'
+          ? Number(document.getElementById('maxSelectionsV2').value) || 0 : 0,
         imageOptions: isImageChoiceTypeV2(type)
           ? imageOptionDraftsV2.map(item => ({ id: item.id || '', data: item.data || '', explanation: item.explanation || '' }))
           : [],
@@ -3017,6 +3492,8 @@
         positionAfterId: type === 'title' || type === 'quiz_results' ? '' : document.getElementById('slidePositionV2').value,
         photoData: type === 'title' || type === 'book_card_module' || type === 'quiz_results' ? '' : slidePhotoDataV2,
         photoRemove: type === 'title' || type === 'book_card_module' || type === 'quiz_results' || slidePhotoRemoveV2,
+        softPhotoEdges: type !== 'title' && type !== 'book_card_module' && type !== 'quiz_results' && !isImageChoiceTypeV2(type)
+          ? document.getElementById('softPhotoEdgesV2').checked : true,
         backgroundData: slideBackgroundDataV2,
         backgroundRemove: slideBackgroundRemoveV2,
         backgroundDisabled: type === 'title' ? false : slideBackgroundDisabledV2,
@@ -3039,6 +3516,7 @@
           const preview = document.getElementById('slidePhotoPreviewV2');
           preview.src = data;
           preview.hidden = false;
+          updatePhotoEdgePreviewV2();
           setText('slidePhotoNoteV2', 'Новое фото выбрано');
         } else {
           slideBackgroundDataV2 = data;
@@ -3058,6 +3536,12 @@
       slidePhotoRemoveV2 = true;
       document.getElementById('slidePhotoPreviewV2').hidden = true;
       setText('slidePhotoNoteV2', 'Фото будет удалено после сохранения');
+    }
+
+    function updatePhotoEdgePreviewV2() {
+      const preview = document.getElementById('slidePhotoPreviewV2');
+      const control = document.getElementById('softPhotoEdgesV2');
+      if (preview && control) preview.classList.toggle('soft-photo-edges', control.checked);
     }
 
     function removeSlideBackgroundV2() {
@@ -3199,7 +3683,14 @@
             const canvas = document.createElement('canvas');
             canvas.width = Math.max(1, Math.round(image.width * scale));
             canvas.height = Math.max(1, Math.round(image.height * scale));
-            canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+            const context = canvas.getContext('2d');
+            // PNG и WebP могут выглядеть светлыми в просмотрщике, хотя фон у
+            // них прозрачный. При последующем переводе в JPEG прозрачность
+            // становилась чёрной. Сначала подкладываем спокойный кремовый фон,
+            // совпадающий с оформлением «Литературных пирогов».
+            context.fillStyle = '#fffdf9';
+            context.fillRect(0, 0, canvas.width, canvas.height);
+            context.drawImage(image, 0, 0, canvas.width, canvas.height);
             let quality = .82;
             let data = canvas.toDataURL('image/jpeg', quality);
             while (data.length > maximumDataLength && quality > .32) {
@@ -3287,6 +3778,7 @@
       } catch (error) {
         setText('slideFormMessageV2', error.message);
         setFormDisabledV2(form, false);
+        updateEventBookCountBindingV2();
       }
     }
 
@@ -3318,7 +3810,7 @@
         <div class="conduct-layout">
           <section class="card run-slide">
             <div class="simple-top"><div><span id="bookConductPhaseV2" class="status"></span></div>
-              <div class="metrics" style="margin:0;min-width:260px"><div class="metric"><span class="muted">Участников</span><strong id="runParticipants">0</strong></div><div class="metric"><span class="muted">Визиток</span><strong id="runResponses">0</strong></div></div></div>
+              <div class="metrics" style="margin:0;min-width:260px"><div class="metric"><span class="muted">Участников</span><strong id="runParticipants">0</strong></div><div class="metric"><span id="runResponsesLabelV2" class="muted">Визиток</span><strong id="runResponses">0</strong></div></div></div>
             <div id="bookConductContentV2" style="margin-top:20px"></div>
             <div id="bookConductControlsV2" class="conduct-controls">
               <button id="bookPreviousV2" class="btn secondary" type="button">Назад</button>
@@ -3332,16 +3824,19 @@
               <button id="bookContinuePollV2" class="btn success" type="button">Продолжить мероприятие</button>
               <button id="toggleMusicV2" class="btn secondary" type="button">Включить музыку</button>
               <a class="btn secondary center" href="${escapeHtml(links.display)}" target="_blank" rel="noopener">Экран для смарт-доски</a>
+              <button id="showReconnectQrV2" class="btn secondary" type="button">Показать QR на доске — 20 сек.</button>
             </div>
             <div id="conductAudioMessageV2" class="message"></div>
             <button id="finishEventV2" class="btn danger" type="button" style="width:100%;margin-top:18px">Завершить мероприятие</button>
             <div id="conductMessage" class="message"></div>
             <div id="conductSyncMessageV2" class="message"></div>
+            <details id="participantConnectionsPanelV2" class="participant-connections-v2"><summary><span>Подключения участников</span><span id="participantDuplicateBadgeV2" class="status"></span></summary><div id="participantConnectionsListV2" class="participant-connections-list-v2"></div></details>
           </section>
           <aside id="conductQrPanelV2" class="card center">
             <div class="eyebrow">Подключение участников</div><h2 style="margin-top:7px">QR-код</h2>
             <div id="eventQrV2" class="qr-dynamic" aria-label="QR-код для участников"></div>
-            <p class="muted">Участники подключаются и одновременно заполняют свои визитки.</p>
+            <p class="muted">После сканирования откройте ссылку в Chrome или Safari и не закрывайте вкладку.</p>
+            <div class="actions" style="justify-content:center"><button id="printReconnectQrV2" class="btn secondary" type="button">Распечатать QR-код</button></div>
             <div class="linkbox"><span>${escapeHtml(links.participant)}</span><a href="${escapeHtml(links.participant)}" target="_blank">Открыть</a></div>
           </aside>
         </div>`);
@@ -3351,11 +3846,13 @@
       document.getElementById('bookRevealV2').addEventListener('click', () => runBookAdminActionV2('revealBook'));
       document.getElementById('bookOpenReactionsV2').addEventListener('click', () => runBookAdminActionV2('openBookReactions'));
       document.getElementById('bookShowReactionsV2').addEventListener('click', () => runBookAdminActionV2('showBookReactionResults'));
-      document.getElementById('bookFinishPresentationV2').addEventListener('click', () => runBookAdminActionV2('finishBookPresentation'));
+      document.getElementById('bookFinishPresentationV2').addEventListener('click', advanceAfterBookPresentationV2);
       document.getElementById('bookShowSummaryV2').addEventListener('click', () => runBookAdminActionV2('showBookSummary'));
       document.getElementById('bookReturnCollectionV2').addEventListener('click', () => runBookAdminActionV2('returnToBookCollection'));
       document.getElementById('bookContinuePollV2').addEventListener('click', continueAfterBookModuleV2);
       document.getElementById('toggleMusicV2').addEventListener('click', toggleMusicV2);
+      document.getElementById('showReconnectQrV2').addEventListener('click', showReconnectQrOnDisplayV2);
+      document.getElementById('printReconnectQrV2').addEventListener('click', printParticipantQrV2);
       document.getElementById('finishEventV2').addEventListener('click', finishEventFromConductV2);
       updateBookConductV2(current);
       bindPresenterRemoteV2();
@@ -3363,31 +3860,72 @@
       startPollingV2('conduct');
     }
 
+    function bookReactionProgressV2(state) {
+      const counts = state && state.reactionCounts ? state.reactionCounts : {};
+      const counted = ['want_read', 'want_more', 'already_read', 'not_now'].reduce((total, key) => total + Number(counts[key] || 0), 0);
+      const serverSubmitted = Number(state && state.reactionResponseCount);
+      const serverEligible = Number(state && state.reactionEligibleCount);
+      return {
+        submitted: isFinite(serverSubmitted) ? Math.max(0, serverSubmitted) : counted,
+        eligible: isFinite(serverEligible)
+          ? Math.max(0, serverEligible)
+          : Math.max(0, Number(state && state.participantCount || 0) - (Number(state && state.activeBookNumber || 0) ? 1 : 0))
+      };
+    }
+
+    function bookConductProgressV2(state) {
+      const cards = Array.isArray(state && state.bookCards) ? state.bookCards : [];
+      const people = Array.isArray(state && state.bookParticipants) ? state.bookParticipants : [];
+      const activeBookNumber = Number(state && state.activeBookNumber || 0);
+      const remainingCards = cards.filter(card => card.status !== 'presented' && Number(card.bookNumber) !== activeBookNumber).length;
+      const fillingCards = people.filter(person => person.role === 'presenter' && person.status === 'reserved').length;
+      return {
+        remainingAfterCurrent: remainingCards + fillingCards,
+        totalPending: cards.filter(card => card.status !== 'presented').length + fillingCards,
+        eligibleReactors: Math.max(0, Number(state && state.participantCount || 0) - (activeBookNumber ? 1 : 0))
+      };
+    }
+
     function updateBookConductV2(state) {
       if (!state || !acceptLiveRevisionV2(state)) return;
       current = state;
       document.querySelectorAll('#bookConductControlsV2 button').forEach(button => button.disabled = false);
+      const phase = state.bookPhase;
+      const reactionProgress = bookReactionProgressV2(state);
       setText('runParticipants', state.participantCount);
-      setText('runResponses', (state.bookCards || []).length);
+      setText('runResponsesLabelV2', phase === 'reaction' ? 'Поставили реакцию' : 'Визиток');
+      setText('runResponses', phase === 'reaction'
+        ? `${reactionProgress.submitted} из ${reactionProgress.eligible}`
+        : (state.bookCards || []).length);
+      renderParticipantConnectionsV2(state);
       const labels = { collecting: 'Сбор визиток', presenting: 'Представление книги', revealed: 'Книга раскрыта', reaction: 'Реакции участников', summary: 'Общий итог' };
       setText('bookConductPhaseV2', labels[state.bookPhase] || 'Книжная визитка');
       const content = document.getElementById('bookConductContentV2');
       const cards = state.bookCards || [];
+      const people = state.bookParticipants || [];
+      const conductQrPanel = document.getElementById('conductQrPanelV2');
+      if (conductQrPanel) {
+        conductQrPanel.hidden = state.bookPhase !== 'collecting';
+        if (conductQrPanel.parentElement) conductQrPanel.parentElement.style.gridTemplateColumns = state.bookPhase === 'collecting' ? '' : '1fr';
+      }
       if (state.bookPhase === 'collecting') {
-        const people = state.bookParticipants || [];
         const presenters = people.filter(person => person.role === 'presenter').length;
         const listeners = people.filter(person => person.role === 'listener').length;
         const undecided = people.filter(person => person.role === 'undecided').length;
-        content.innerHTML = `<h2>Визитки участников</h2><p class="muted">Полностью заполнено: ${cards.length}. Выберите любую готовую книгу.</p>
-          <div class="conduct-meta"><span class="status">Представляют: ${presenters}</span><span class="status">Слушатели: ${listeners}</span><span class="status${undecided ? ' closed' : ''}">Не выбрали роль: ${undecided}</span></div>
-          <div class="simple-list">${cards.length ? cards.map(card => `<article class="slide-row"><div class="slide-main"><h3>Книга №${Number(card.bookNumber)}</h3><p class="muted">${bookCardStatusLabelV2(card.status)}</p><p>${bookPresenterLabelV2(card)}</p></div><div class="row-actions">${card.status === 'submitted' ? `<button class="btn" type="button" data-present-book="${Number(card.bookNumber)}">Представить книгу</button>` : ''}</div></article>`).join('') : '<div class="empty-state">Пока ни одна визитка не отправлена.</div>'}</div>
-          <section class="book-role-section"><h2>Роли и номера участников</h2><p class="muted">До отправки визитки ведущий может изменить роль или выданный номер.</p><div class="book-role-admin-grid">${people.length ? people.map(person => bookAdminRoleControlV2(person, state)).join('') : '<div class="empty-state">Участники ещё не подключились.</div>'}</div></section>`;
-        content.querySelectorAll('[data-present-book]').forEach(button => button.addEventListener('click', () => runBookAdminActionV2('startBookPresentation', Number(button.dataset.presentBook))));
-        content.querySelectorAll('[data-apply-book-role]').forEach(button => button.addEventListener('click', () => applyBookParticipantRoleV2(button)));
+        syncBookRoleDraftsV2(people);
+        const activeRoleSelect = document.activeElement && document.activeElement.matches('[data-book-role-select]') && content.contains(document.activeElement);
+        if (!activeRoleSelect) {
+          content.innerHTML = `<h2>Визитки участников</h2><p class="muted">Полностью заполнено: ${cards.length}. Выберите любую готовую книгу.</p>
+            <div class="conduct-meta"><span class="status">Представляют: ${presenters}</span><span class="status">Слушатели: ${listeners}</span><span class="status${undecided ? ' closed' : ''}">Не выбрали роль: ${undecided}</span></div>
+            <div class="simple-list">${cards.length ? cards.map(card => `<article class="slide-row"><div class="slide-main"><h3>Книга №${Number(card.bookNumber)}</h3><p class="muted">${bookCardStatusLabelV2(card.status)}</p><p>${bookPresenterLabelV2(card)}</p></div><div class="row-actions">${card.status === 'submitted' ? `<button class="btn" type="button" data-present-book="${Number(card.bookNumber)}">Представить книгу</button>` : ''}</div></article>`).join('') : '<div class="empty-state">Пока ни одна визитка не отправлена.</div>'}</div>
+            <section class="book-role-section"><h2>Роли и номера участников</h2><p class="muted">До отправки визитки ведущий может изменить роль или выданный номер.</p><div class="book-role-admin-grid">${people.length ? people.map(person => bookAdminRoleControlV2(person, state)).join('') : '<div class="empty-state">Участники ещё не подключились.</div>'}</div></section>`;
+          content.querySelectorAll('[data-present-book]').forEach(button => button.addEventListener('click', () => runBookAdminActionV2('startBookPresentation', Number(button.dataset.presentBook))));
+          bindBookRoleDraftControlsV2(content);
+        }
       } else {
+        bookRoleDraftsV2.clear();
         content.innerHTML = bookDisplayMarkupV2(state, false);
       }
-      const phase = state.bookPhase;
       const steps = Number(state.bookStepCount || 0);
       const previous = document.getElementById('bookPreviousV2');
       const next = document.getElementById('bookNextV2');
@@ -3395,16 +3933,23 @@
       const open = document.getElementById('bookOpenReactionsV2');
       const show = document.getElementById('bookShowReactionsV2');
       const finish = document.getElementById('bookFinishPresentationV2');
+      const progress = bookConductProgressV2(state);
       previous.hidden = phase !== 'presenting'; previous.disabled = Number(state.bookStep || 0) <= 0;
       next.hidden = phase !== 'presenting'; next.disabled = Number(state.bookStep || 0) >= steps - 1;
       reveal.hidden = phase !== 'presenting';
-      open.hidden = phase !== 'revealed';
+      open.hidden = phase !== 'revealed' || progress.eligibleReactors <= 0;
       show.hidden = phase !== 'reaction' || Boolean(state.bookReactionsVisible);
-      finish.hidden = phase !== 'reaction';
+      finish.hidden = phase !== 'revealed' && phase !== 'reaction';
+      finish.textContent = progress.remainingAfterCurrent > 0
+        ? 'Продолжить представление следующей книги'
+        : 'Продолжить мероприятие';
       document.getElementById('bookShowSummaryV2').hidden = phase !== 'collecting';
       document.getElementById('bookReturnCollectionV2').hidden = phase !== 'summary';
       const continuePoll = document.getElementById('bookContinuePollV2');
-      if (continuePoll) continuePoll.hidden = !state.bookModule || !state.nextSlideId;
+      if (continuePoll) {
+        const readyToLeaveModule = phase === 'summary' || (phase === 'collecting' && progress.totalPending === 0);
+        continuePoll.hidden = !state.bookModule || !state.nextSlideId || !readyToLeaveModule;
+      }
       const musicButton = document.getElementById('toggleMusicV2');
       if (musicButton) {
         musicButton.textContent = state.musicEnabled ? 'Выключить музыку' : 'Включить музыку';
@@ -3426,9 +3971,52 @@
       return 'Готова';
     }
 
+    function bookRoleValueV2(person) {
+      if (!person) return '';
+      if (person.role === 'listener') return 'listener';
+      return person.role === 'presenter' ? `book:${Number(person.bookNumber)}` : '';
+    }
+
+    function bookRoleLockedV2(person) {
+      return ['submitted', 'presenting', 'presented'].indexOf(String(person && person.status || '')) !== -1;
+    }
+
+    function syncBookRoleDraftsV2(people) {
+      const participants = new Map((Array.isArray(people) ? people : []).map(person => [Number(person.participantNumber), person]));
+      Array.from(bookRoleDraftsV2.entries()).forEach(([participantNumber, draftValue]) => {
+        const person = participants.get(Number(participantNumber));
+        if (!person || bookRoleLockedV2(person) || bookRoleValueV2(person) === String(draftValue)) {
+          bookRoleDraftsV2.delete(Number(participantNumber));
+        }
+      });
+    }
+
+    function bindBookRoleDraftControlsV2(content) {
+      content.querySelectorAll('[data-book-role-select]').forEach(select => {
+        select.addEventListener('change', () => {
+          const participantNumber = Number(select.dataset.bookRoleSelect);
+          const serverValue = String(select.dataset.bookRoleServerValue || '');
+          const selectedValue = String(select.value || '');
+          if (selectedValue === serverValue) bookRoleDraftsV2.delete(participantNumber);
+          else bookRoleDraftsV2.set(participantNumber, selectedValue);
+          const hasDraft = bookRoleDraftsV2.has(participantNumber);
+          const row = select.closest('.book-role-admin-row');
+          if (row) row.classList.toggle('has-draft', hasDraft);
+          const note = row && row.querySelector('.book-role-draft-note');
+          if (note) note.textContent = hasDraft ? 'Изменение пока не сохранено' : '';
+          const button = row && row.querySelector('[data-apply-book-role]');
+          if (button) button.textContent = hasDraft ? 'Применить изменение' : 'Применить';
+        });
+      });
+      content.querySelectorAll('[data-apply-book-role]').forEach(button => button.addEventListener('click', () => applyBookParticipantRoleV2(button)));
+    }
+
     function bookAdminRoleControlV2(person, state) {
-      const locked = ['submitted', 'presenting', 'presented'].indexOf(String(person.status || '')) !== -1;
-      const currentValue = person.role === 'listener' ? 'listener' : (person.role === 'presenter' ? `book:${Number(person.bookNumber)}` : '');
+      const locked = bookRoleLockedV2(person);
+      const participantNumber = Number(person.participantNumber);
+      const serverValue = bookRoleValueV2(person);
+      const hasDraft = bookRoleDraftsV2.has(participantNumber);
+      const currentValue = hasDraft ? String(bookRoleDraftsV2.get(participantNumber)) : serverValue;
       if (locked) {
         return `<div class="book-role-admin-row"><div><strong>${escapeHtml(person.participantName || `Участник №${Number(person.participantNumber)}`)}</strong><div class="muted">Участник №${Number(person.participantNumber)}</div></div><div>${person.role === 'presenter' ? `Книга №${Number(person.bookNumber)}` : 'Сегодня слушатель'} · ${bookCardStatusLabelV2(person.status)}</div><span class="status">Зафиксировано</span></div>`;
       }
@@ -3436,11 +4024,12 @@
       const limit = Number(state.bookNumberLimit || 15);
       const options = Array.from({ length: limit }, (_, index) => {
         const number = index + 1;
-        const own = currentValue === `book:${number}`;
-        const disabled = occupied.has(number) && !own;
-        return `<option value="book:${number}" ${own ? 'selected' : ''} ${disabled ? 'disabled' : ''}>Книга №${number}${disabled ? ' — занят' : ''}</option>`;
+        const ownServerNumber = serverValue === `book:${number}`;
+        const selected = currentValue === `book:${number}`;
+        const disabled = occupied.has(number) && !ownServerNumber;
+        return `<option value="book:${number}" ${selected ? 'selected' : ''} ${disabled ? 'disabled' : ''}>Книга №${number}${disabled ? ' — занят' : ''}</option>`;
       }).join('');
-      return `<div class="book-role-admin-row"><div><strong>${escapeHtml(person.participantName || `Участник №${Number(person.participantNumber)}`)}</strong><div class="muted">Участник №${Number(person.participantNumber)}</div></div><select data-book-role-select="${Number(person.participantNumber)}"><option value="" ${!currentValue ? 'selected' : ''}>Роль ещё не выбрана</option><option value="listener" ${currentValue === 'listener' ? 'selected' : ''}>Сегодня слушатель</option>${options}</select><button class="btn secondary" type="button" data-apply-book-role="${Number(person.participantNumber)}">Применить</button></div>`;
+      return `<div class="book-role-admin-row${hasDraft ? ' has-draft' : ''}"><div><strong>${escapeHtml(person.participantName || `Участник №${participantNumber}`)}</strong><div class="muted">Участник №${participantNumber}</div><div class="book-role-draft-note">${hasDraft ? 'Изменение пока не сохранено' : ''}</div></div><select data-book-role-select="${participantNumber}" data-book-role-server-value="${escapeHtml(serverValue)}"><option value="" ${!currentValue ? 'selected' : ''}>Роль ещё не выбрана</option><option value="listener" ${currentValue === 'listener' ? 'selected' : ''}>Сегодня слушатель</option>${options}</select><button class="btn secondary" type="button" data-apply-book-role="${participantNumber}">${hasDraft ? 'Применить изменение' : 'Применить'}</button></div>`;
     }
 
     async function applyBookParticipantRoleV2(button) {
@@ -3454,6 +4043,7 @@
       pausePollingForActionV2();
       try {
         const state = await callRuntimeV2('setBookParticipantRole', CONFIG.key, CONFIG.eventId, participant, role, number);
+        bookRoleDraftsV2.delete(participant);
         setText('conductMessage', 'Роль участника обновлена.');
         updateBookConductV2(state);
       } catch (error) {
@@ -3481,6 +4071,19 @@
         updateBookConductV2(state);
       } catch (error) { setText('conductMessage', error.message); }
       finally { resumePollingAfterActionV2(); }
+    }
+
+    async function advanceAfterBookPresentationV2() {
+      pausePollingForActionV2();
+      document.querySelectorAll('#bookConductControlsV2 button').forEach(button => button.disabled = true);
+      try {
+        const state = await callRuntimeV2('advanceBookPresentation', CONFIG.key, CONFIG.eventId);
+        pageDataV2.state = state;
+        applyConductStateV2(state);
+      } catch (error) {
+        setText('conductMessage', error.message);
+        document.querySelectorAll('#bookConductControlsV2 button').forEach(button => button.disabled = false);
+      } finally { resumePollingAfterActionV2(); }
     }
 
     async function continueAfterBookModuleV2() {
@@ -3556,6 +4159,115 @@
       return `<div class="book-summary-items ${kind || ''}${density}">${list.map(item => `<div><span>${escapeHtml(item.label)}</span><strong>${Number(item.count)}</strong></div>`).join('') || '<p class="muted">Пока нет данных</p>'}</div>`;
     }
 
+    function participantConnectionTimeV2(value) {
+      const date = new Date(value || '');
+      if (isNaN(date.getTime())) return 'время не сохранено';
+      return date.toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    }
+
+    function participantActivityLabelV2(item) {
+      const parts = [];
+      if (Number(item.responseCount || 0)) parts.push(`ответов: ${Number(item.responseCount)}`);
+      if (Number(item.bookCardCount || 0)) parts.push(`визиток: ${Number(item.bookCardCount)}`);
+      if (Number(item.reactionCount || 0)) parts.push(`реакций: ${Number(item.reactionCount)}`);
+      return parts.length ? parts.join(' · ') : 'ответов пока нет';
+    }
+
+    function renderParticipantConnectionsV2(state) {
+      const panel = document.getElementById('participantConnectionsPanelV2');
+      const list = document.getElementById('participantConnectionsListV2');
+      const badge = document.getElementById('participantDuplicateBadgeV2');
+      if (!panel || !list || !badge) return;
+      const items = Array.isArray(state && state.participantConnections) ? state.participantConnections : [];
+      const duplicateCount = Number(state && state.duplicateParticipantCount || 0);
+      badge.textContent = duplicateCount ? `Возможных повторов: ${duplicateCount}` : `Подключений: ${items.length}`;
+      badge.classList.toggle('closed', duplicateCount > 0);
+      if (duplicateCount) panel.open = true;
+      list.innerHTML = items.length ? items.map(item => {
+        const number = Number(item.participantNumber);
+        const duplicateOf = Number(item.duplicateOf || 0);
+        const activity = Number(item.activityCount || 0);
+        const device = item.deviceLabel || (item.hasDeviceKey ? 'устройство определено' : 'подключение прежней версии');
+        const actions = [];
+        if (duplicateOf) actions.push(`<button class="btn" type="button" data-merge-participant="${number}" data-merge-target="${duplicateOf}">Объединить с №${duplicateOf}</button>`);
+        if (!activity) actions.push(`<button class="btn danger" type="button" data-delete-participant="${number}">${duplicateOf ? 'Удалить повтор' : 'Удалить подключение'}</button>`);
+        return `<div class="participant-connection-row-v2${duplicateOf ? ' is-duplicate' : ''}">
+          <div><strong>Участник №${number}</strong>${duplicateOf ? `<span class="status closed" style="margin-left:8px">Возможный повтор №${duplicateOf}</span>` : ''}
+            <div class="participant-connection-meta-v2"><span>${escapeHtml(device)}</span><span>подключён: ${escapeHtml(participantConnectionTimeV2(item.joinedAt))}</span><span>${escapeHtml(participantActivityLabelV2(item))}</span></div></div>
+          <div class="participant-connection-actions-v2">${actions.join('')}</div></div>`;
+      }).join('') : '<div class="empty-state">Участники ещё не подключились.</div>';
+      list.querySelectorAll('[data-delete-participant]').forEach(button => button.addEventListener('click', () => participantAdminActionV2('delete', Number(button.dataset.deleteParticipant), 0, button)));
+      list.querySelectorAll('[data-merge-participant]').forEach(button => button.addEventListener('click', () => participantAdminActionV2('merge', Number(button.dataset.mergeParticipant), Number(button.dataset.mergeTarget), button)));
+    }
+
+    async function participantAdminActionV2(action, sourceNumber, targetNumber, button) {
+      const actionKey = `${action}:${sourceNumber}:${targetNumber || 0}`;
+      if (pendingParticipantAdminActionV2 !== actionKey) {
+        pendingParticipantAdminActionV2 = actionKey;
+        button.textContent = action === 'merge' ? `Подтвердить объединение с №${targetNumber}` : 'Подтвердить удаление';
+        setText('conductMessage', action === 'merge'
+          ? `Ответы участника №${sourceNumber} будут перенесены участнику №${targetNumber}. Нажмите ещё раз для подтверждения.`
+          : `Подключение участника №${sourceNumber} будет удалено. Нажмите ещё раз для подтверждения.`);
+        return;
+      }
+      pausePollingForActionV2();
+      button.disabled = true;
+      try {
+        const data = action === 'merge'
+          ? await callRuntimeV2('mergeParticipantConnections', CONFIG.key, CONFIG.eventId, sourceNumber, targetNumber)
+          : await callRuntimeV2('removeParticipantConnection', CONFIG.key, CONFIG.eventId, sourceNumber);
+        pendingParticipantAdminActionV2 = '';
+        applyConductStateV2(data.state);
+        setText('conductMessage', action === 'merge' ? 'Повторные подключения объединены, ответы сохранены.' : 'Лишнее подключение удалено.');
+      } catch (error) {
+        pendingParticipantAdminActionV2 = '';
+        button.disabled = false;
+        setText('conductMessage', error.message);
+      } finally { resumePollingAfterActionV2(); }
+    }
+
+    async function showReconnectQrOnDisplayV2(event) {
+      const button = event && event.currentTarget ? event.currentTarget : document.getElementById('showReconnectQrV2');
+      pausePollingForActionV2();
+      if (button) button.disabled = true;
+      try {
+        const result = await callRuntimeV2('showReconnectQr', CONFIG.key, CONFIG.eventId);
+        const seconds = Number(result && result.durationSeconds || 30);
+        setText('conductMessage', `QR-код показан на доске на ${seconds} секунд. Текущий слайд и музыка не изменены.`);
+      } catch (error) {
+        setText('conductMessage', error.message);
+      } finally {
+        if (button) button.disabled = false;
+        resumePollingAfterActionV2();
+      }
+    }
+
+    function printParticipantQrV2() {
+      if (!links || !links.participant) {
+        setText('conductMessage', 'Ссылка участника пока недоступна. Обновите страницу и повторите печать.');
+        return;
+      }
+      const printWindow = window.open('', '_blank');
+      if (!printWindow) {
+        setText('conductMessage', 'Браузер заблокировал окно печати. Разрешите всплывающие окна и повторите.');
+        return;
+      }
+      const title = String((current && current.eventTitle) || 'Книжный пульт');
+      const qr = qrSvgV2(links.participant);
+      printWindow.document.open();
+      printWindow.document.write(`<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>QR-код — ${escapeHtml(title)}</title><style>
+        @page{size:A5 portrait;margin:10mm}*{box-sizing:border-box}body{margin:0;color:#3c3027;font-family:Arial,sans-serif;background:#fff}
+        .sheet{min-height:190mm;padding:9mm;border:2px solid #8f2d4f;border-radius:8mm;text-align:center;background:#fffaf1}
+        .eyebrow{color:#8f2d4f;font-size:11pt;font-weight:900;letter-spacing:.08em;text-transform:uppercase}h1{margin:3mm 0 2mm;color:#2f6a45;font:700 24pt/1.08 Georgia,serif}
+        .event{margin:0 0 4mm;font:700 15pt/1.2 Georgia,serif}.qr{width:108mm;height:108mm;margin:0 auto 4mm;padding:3mm;background:#fff}.qr svg{display:block;width:100%;height:100%}
+        .lead{margin:2mm auto;font-size:12pt;font-weight:800;line-height:1.3}.hint{margin:2mm auto;color:#765c49;font-size:10pt;line-height:1.35}.link{margin-top:3mm;font-size:7.5pt;overflow-wrap:anywhere}
+        @media print{body{background:#fff}.sheet{break-inside:avoid}}
+      </style></head><body><main class="sheet"><div class="eyebrow">Литературные пироги</div><h1>Книжный пульт</h1><p class="event">${escapeHtml(title)}</p><div class="qr">${qr}</div><p class="lead">Наведите камеру на QR-код и откройте ссылку.</p><p class="hint">Если ссылка открылась внутри камеры или приложения Google, выберите в меню <strong>«Открыть в Chrome»</strong>. На iPhone — <strong>«Открыть в Safari»</strong>. Не закрывайте вкладку до конца встречи.</p><p class="link">${escapeHtml(links.participant)}</p></main></body></html>`);
+      printWindow.document.close();
+      printWindow.focus();
+      setTimeout(() => printWindow.print(), 450);
+    }
+
     function renderConductV2(data) {
       pageDataV2 = data;
       current = data.state;
@@ -3573,6 +4285,7 @@
             <div class="conduct-controls">
               <button id="previousSlideV2" class="btn secondary" type="button">Назад</button><button id="nextSlideV2" class="btn secondary" type="button">Следующий</button>
               <button id="showResultsV2" class="btn" data-run-action="results" type="button">Показать результаты</button><button id="toggleMusicV2" class="btn secondary" type="button">Включить музыку</button><a id="displayLinkV2" class="btn secondary center" href="${escapeHtml(links.display)}" target="_blank" rel="noopener">Экран для смарт-доски</a>
+              <button id="showReconnectQrV2" class="btn secondary" type="button">Показать QR на доске — 20 сек.</button>
             </div>
             <div id="conductAudioMessageV2" class="message"></div>
             <div id="quizResultViewControlsV2" class="quiz-result-view-controls" hidden>
@@ -3583,11 +4296,13 @@
             <button id="finishEventV2" class="btn danger" type="button" style="width:100%;margin-top:18px">Завершить мероприятие</button>
             <div id="conductMessage" class="message"></div>
             <div id="conductSyncMessageV2" class="message"></div>
+            <details id="participantConnectionsPanelV2" class="participant-connections-v2"><summary><span>Подключения участников</span><span id="participantDuplicateBadgeV2" class="status"></span></summary><div id="participantConnectionsListV2" class="participant-connections-list-v2"></div></details>
           </section>
           <aside id="conductQrPanelV2" class="card center">
             <div class="eyebrow">Подключение участников</div><h2 style="margin-top:7px">QR-код</h2>
             <div id="eventQrV2" class="qr-dynamic" aria-label="QR-код для участников"></div>
-            <p class="muted">Код работает только пока мероприятие идёт.</p>
+            <p class="muted">После сканирования откройте ссылку в Chrome или Safari и не закрывайте вкладку.</p>
+            <div class="actions" style="justify-content:center"><button id="printReconnectQrV2" class="btn secondary" type="button">Распечатать QR-код</button></div>
             <div class="linkbox"><span>${escapeHtml(links.participant)}</span><a href="${escapeHtml(links.participant)}" target="_blank">Открыть</a></div>
           </aside>
         </div>`);
@@ -3597,6 +4312,8 @@
       document.getElementById('showAllQuizResultsV2').addEventListener('click', () => changeQuizResultViewV2('all'));
       document.getElementById('showTop3QuizResultsV2').addEventListener('click', () => changeQuizResultViewV2('top3'));
       document.getElementById('toggleMusicV2').addEventListener('click', toggleMusicV2);
+      document.getElementById('showReconnectQrV2').addEventListener('click', showReconnectQrOnDisplayV2);
+      document.getElementById('printReconnectQrV2').addEventListener('click', printParticipantQrV2);
       document.getElementById('finishEventV2').addEventListener('click', finishEventFromConductV2);
       paintDynamicQrV2(document.getElementById('eventQrV2'), links.participant);
       updateConductV2(current);
@@ -3640,6 +4357,7 @@
       current = state;
       setText('runParticipants', state.participantCount);
       setText('runResponses', state.responseCount);
+      renderParticipantConnectionsV2(state);
       setStatus('conductStatus', state);
       const previous = document.getElementById('previousSlideV2');
       const next = document.getElementById('nextSlideV2');
@@ -3652,6 +4370,10 @@
       const finish = document.getElementById('finishEventV2');
       if (finish) finish.disabled = false;
       document.querySelectorAll('[data-run-action]').forEach(button => button.disabled = false);
+      const reconnectQrButton = document.getElementById('showReconnectQrV2');
+      if (reconnectQrButton) reconnectQrButton.disabled = false;
+      const printQrButton = document.getElementById('printReconnectQrV2');
+      if (printQrButton) printQrButton.disabled = false;
       const qrPanel = document.getElementById('conductQrPanelV2');
       if (qrPanel) {
         qrPanel.hidden = state.type !== 'title';
@@ -3827,14 +4549,22 @@
       if (!actual) return;
       pausePollingForActionV2();
       document.querySelectorAll('button').forEach(button => button.disabled = true);
+      let navigationTimedOut = false;
       try {
-        const state = await callRuntimeV2('activateSlide', CONFIG.key, CONFIG.eventId, actual.id);
+        const state = await presenterNavigationCallV2('activateSlide', CONFIG.key, CONFIG.eventId, actual.id);
         pageDataV2.state = state;
         applyConductStateV2(state);
-      } catch (error) { setText('conductMessage', error.message); }
+        setText('conductMessage', '');
+      } catch (error) {
+        navigationTimedOut = error && error.code === 'PRESENTER_NAVIGATION_TIMEOUT';
+        setText('conductMessage', navigationTimedOut
+          ? 'Переключение задержалось. Кнопки снова активны; проверяем текущий слайд на сервере.'
+          : error.message);
+      }
       finally {
         applyConductStateV2(current);
         resumePollingAfterActionV2();
+        if (navigationTimedOut) setTimeout(resyncPresenterAfterNavigationTimeoutV2, 0);
       }
     }
 
@@ -3877,8 +4607,9 @@
     async function startParticipant() {
       const storageKey = `kp_participant_token_${CONFIG.eventId}`;
       participantToken = localStorage.getItem(storageKey) || createParticipantTokenV2();
+      const device = getParticipantDeviceIdentityV2();
       try {
-        const data = await callRuntimeV2('joinParticipant', CONFIG.eventId, CONFIG.token, participantToken, '');
+        const data = await callRuntimeV2('joinParticipant', CONFIG.eventId, CONFIG.token, participantToken, '', device.key, device.label);
         finishParticipantStartV2(data, storageKey);
       } catch (error) {
         if (pageDataV2 && pageDataV2.eventMode === 'quiz' && /Введите своё имя/i.test(String(error.message || error))) {
@@ -3904,7 +4635,8 @@
         const name = document.getElementById('quizParticipantNameV2').value.trim();
         setFormDisabledV2(form, true);
         try {
-          const data = await callRuntimeV2('joinParticipant', CONFIG.eventId, CONFIG.token, participantToken, name);
+          const device = getParticipantDeviceIdentityV2();
+          const data = await callRuntimeV2('joinParticipant', CONFIG.eventId, CONFIG.token, participantToken, name, device.key, device.label);
           finishParticipantStartV2(data, storageKey);
         } catch (error) {
           setText('quizNameMessageV2', error.message);
@@ -3922,8 +4654,38 @@
       current = data.state;
       prefetchNextParticipantVisualMediaV2(current);
       renderParticipant(data);
+      if (data.reconnected) showParticipantReconnectNoticeV2(participantNumber);
+      else showParticipantBrowserHintV2();
       startPollingV2('participant');
       bindParticipantRecoveryV2();
+    }
+
+    function showParticipantReconnectNoticeV2(number) {
+      const shell = document.querySelector('.page-shell');
+      if (!shell) return;
+      const notice = document.createElement('div');
+      notice.className = 'message participant-reconnect-notice-v2';
+      notice.textContent = `Вы уже подключались с этого телефона. Возвращаем вас как участника №${Number(number)}.`;
+      shell.insertBefore(notice, shell.firstChild);
+      setTimeout(() => notice.remove(), 7000);
+    }
+
+    function showParticipantBrowserHintV2() {
+      const key = `kp_browser_hint_v1_${CONFIG.eventId}`;
+      try {
+        if (localStorage.getItem(key) === '1') return;
+        localStorage.setItem(key, '1');
+      } catch (_) {}
+      const shell = document.querySelector('.page-shell');
+      if (!shell) return;
+      const notice = document.createElement('div');
+      notice.className = 'message participant-reconnect-notice-v2';
+      notice.setAttribute('role', 'status');
+      notice.title = 'Нажмите, чтобы закрыть подсказку';
+      notice.textContent = 'Не закрывайте эту вкладку. Если Книжный пульт открыт внутри камеры или Google, нажмите ⋮ → «Открыть в Chrome»; на iPhone — «Открыть в Safari».';
+      notice.addEventListener('click', () => notice.remove());
+      shell.insertBefore(notice, shell.firstChild);
+      setTimeout(() => notice.remove(), 14000);
     }
 
     async function refreshParticipant() {
@@ -3951,6 +4713,10 @@
       } else {
         const selected = Array.from(document.querySelectorAll('input[name="answer"]:checked')).map(input => input.value);
         if (!selected.length) return setText('participantMessage', 'Сначала выберите хотя бы один вариант.');
+        const maxSelections = participantMaxSelectionsV2(current);
+        if (maxSelections && selected.length > maxSelections) {
+          return setText('participantMessage', `Можно выбрать не больше ${maxSelections} ${maxSelections === 1 ? 'варианта' : 'вариантов'}.`);
+        }
         answer = isMultipleChoiceType(current.type) ? selected : selected[0];
       }
       const button = document.getElementById('submitButton');
@@ -3999,11 +4765,21 @@
                 </div></div>
               <div id="displayPhotoBlockV2" hidden><img id="displayPhotoV2" class="display-photo" alt="Изображение слайда"></div>
               <div id="displayQuestionMetricsV2" class="metrics display-question-metrics" hidden>
-                <div class="metric"><span class="muted">Участников</span><strong id="displayQuestionParticipantsV2">0</strong></div>
-                <div class="metric"><span class="muted">Ответили</span><strong id="displayQuestionResponsesV2">0</strong></div>
+                <div class="metric"><span id="displayQuestionParticipantsLabelV2" class="muted">Участников</span><strong id="displayQuestionParticipantsV2">0</strong></div>
+                <div class="metric"><span id="displayQuestionResponsesLabelV2" class="muted">Ответили</span><strong id="displayQuestionResponsesV2">0</strong></div>
               </div>
             </aside></div></section>
           </div>
+        <div id="displayReconnectQrOverlayV2" class="display-reconnect-qr-overlay" hidden>
+          <div class="display-reconnect-qr-card">
+            <div id="displayReconnectQrV2" class="display-reconnect-qr-code" aria-label="QR-код для повторного входа"></div>
+            <div class="display-reconnect-qr-copy"><div class="eyebrow">Возвращение в Книжный пульт</div>
+              <h2>Сканируйте QR-код</h2>
+              <p>Вы вернётесь на <strong>текущий слайд</strong> мероприятия.</p>
+              <p>Если ссылка открылась внутри камеры или Google, выберите <strong>«Открыть в Chrome»</strong>. На iPhone — <strong>«Открыть в Safari»</strong>.</p>
+              <p>Не закрывайте вкладку до конца встречи.</p></div>
+          </div>
+        </div>
         <div id="displayAudioSetupV2" class="display-audio-setup-overlay">
           <div class="card center display-audio-setup-card"><h2>Подготовка звука</h2>
             <p class="muted">Нажмите один раз. После этого музыкой управляет администратор.</p>
@@ -4016,17 +4792,26 @@
       catch (_) { displayAudioPreparedV2 = false; }
       const audioSetup = document.getElementById('displayAudioSetupV2');
       if (audioSetup) audioSetup.hidden = displayAudioPreparedV2;
-      if (links && links.participant) paintDynamicQrV2(document.getElementById('displayQrV2'), links.participant);
+      if (links && links.participant) {
+        paintDynamicQrV2(document.getElementById('displayQrV2'), links.participant);
+        paintDynamicQrV2(document.getElementById('displayReconnectQrV2'), links.participant);
+      }
       document.getElementById('prepareDisplayAudioV2').addEventListener('click', prepareDisplayAudioV2);
       updateDisplay(current);
       startPollingV2('display');
     }
 
     function updateBookDisplayV2(state) {
+      const reactionPhase = state.bookPhase === 'reaction';
+      const reactionProgress = bookReactionProgressV2(state);
       setText('displayEventTitleV2', state.eventTitle);
       setText('displayParticipants', state.participantCount);
       setText('displayQuestionParticipantsV2', state.participantCount);
-      setText('displayQuestionResponsesV2', state.responseCount);
+      setText('displayQuestionResponsesV2', reactionPhase
+        ? `${reactionProgress.submitted} из ${reactionProgress.eligible}`
+        : state.responseCount);
+      setText('displayQuestionParticipantsLabelV2', 'Участников');
+      setText('displayQuestionResponsesLabelV2', reactionPhase ? 'Поставили реакцию' : 'Заполнили визитку');
       setText('displayTitleResponsesV2', state.responseCount);
       setText('displayTitleSecondaryLabelV2', 'Визиток');
       const collecting = state.bookPhase === 'collecting';
@@ -4041,12 +4826,15 @@
       const embeddedCollecting = collecting && Boolean(state.bookModule);
       if (titleJoin) titleJoin.hidden = !collecting;
       if (titleQr) {
-        titleQr.hidden = embeddedCollecting;
-        titleQr.style.display = embeddedCollecting ? 'none' : '';
+        titleQr.hidden = !collecting;
+        titleQr.style.display = collecting ? '' : 'none';
       }
       if (titleQrPrompt) {
-        titleQrPrompt.hidden = embeddedCollecting;
-        titleQrPrompt.style.display = embeddedCollecting ? 'none' : '';
+        titleQrPrompt.hidden = !collecting;
+        titleQrPrompt.style.display = collecting ? '' : 'none';
+        titleQrPrompt.textContent = embeddedCollecting
+          ? 'Опоздали? Сканируйте QR-код и присоединяйтесь как слушатель'
+          : 'Сканируйте QR-код, чтобы присоединиться';
       }
       if (titleSecondaryMetric) titleSecondaryMetric.hidden = false;
       if (metrics) metrics.hidden = collecting;
@@ -4081,9 +4869,11 @@
       const presenting = !collecting && !summary;
       const stage = document.getElementById('displayStageV2');
       const grid = document.getElementById('displayGridV2');
+      const photoBlock = document.getElementById('displayPhotoBlockV2');
       if (stage) {
-        stage.classList.remove('adaptive-display-stage', 'image-choice-stage', 'visual-blitz-stage', 'many-options-stage', 'results-visible-stage', 'content-tight', 'content-very-tight');
+        stage.classList.remove('adaptive-display-stage', 'image-choice-stage', 'visual-blitz-stage', 'multiple-choice-stage', 'many-options-stage', 'results-visible-stage', 'content-tight', 'content-very-tight');
         stage.classList.toggle('book-presentation-stage', presenting);
+        stage.classList.toggle('book-reaction-stage', state.bookPhase === 'reaction');
         stage.classList.toggle('book-card-collecting-stage', collecting);
         stage.classList.toggle('embedded-book-title-stage', collecting && Boolean(state.bookModule));
         // Режим contain нужен только титульному экрану. Иначе фон следующего
@@ -4096,13 +4886,34 @@
         grid.classList.toggle('book-card-title-layout', collecting);
         grid.classList.toggle('embedded-book-title-layout', collecting && Boolean(state.bookModule));
         grid.classList.toggle('book-presentation-layout', presenting);
+        grid.classList.remove('has-book-photo');
         grid.style.gridTemplateColumns = summary ? '1fr' : '';
+      }
+      // У «Книжной визитки» нет собственного поля загрузки фотографии.
+      // Поэтому не показываем случайное изображение, оставшееся от другого слайда.
+      if (photoBlock) photoBlock.hidden = true;
+    }
+
+    function updateReconnectQrOverlayV2(state) {
+      const overlay = document.getElementById('displayReconnectQrOverlayV2');
+      if (!overlay) return;
+      const until = Number(state && state.reconnectQrUntil || 0);
+      const remaining = until - Date.now();
+      overlay.hidden = remaining <= 0;
+      clearTimeout(displayReconnectQrTimerV2);
+      displayReconnectQrTimerV2 = null;
+      if (remaining > 0) {
+        displayReconnectQrTimerV2 = setTimeout(() => {
+          const currentOverlay = document.getElementById('displayReconnectQrOverlayV2');
+          if (currentOverlay) currentOverlay.hidden = true;
+        }, remaining + 80);
       }
     }
 
     function updateDisplay(state) {
       if (!state || !acceptLiveRevisionV2(state)) return;
       current = state;
+      updateReconnectQrOverlayV2(state);
       const waiting = document.getElementById('smartBoardWaitingV2');
       const live = document.getElementById('smartBoardLiveV2');
       if (state.waiting) {
@@ -4128,6 +4939,8 @@
       setText('displayParticipants', state.participantCount);
       setText('displayQuestionParticipantsV2', state.participantCount);
       setText('displayQuestionResponsesV2', state.responseCount);
+      setText('displayQuestionParticipantsLabelV2', 'Участников');
+      setText('displayQuestionResponsesLabelV2', 'Ответили');
       const titleSecondaryMetric = document.getElementById('displayTitleSecondaryMetricV2');
       if (titleSecondaryMetric) titleSecondaryMetric.hidden = true;
       const header = document.getElementById('displayEventHeaderV2');
@@ -4196,7 +5009,7 @@
             ? quizQuestionResultsMarkupV2(state)
             : (state.type === 'quiz_free_text'
               ? '<p class="muted center">Участники вводят ответы на своих устройствах.</p>'
-              : displayOptionsMarkupV2(state.options, state.answerColor));
+              : displayOptionsMarkupV2(state.options, state.answerColor, state.useEventBookCount));
         }
         scheduleDisplayFitV2();
         return;
@@ -4211,21 +5024,41 @@
       const options = document.getElementById('displayOptionsV2');
       if (options) {
         options.hidden = state.showResults;
-        if (!state.showResults) options.innerHTML = displayOptionsMarkupV2(state.options, state.answerColor);
+        if (!state.showResults) options.innerHTML = displayOptionsMarkupV2(state.options, state.answerColor, state.useEventBookCount);
       }
       document.getElementById('displayBars').hidden = !state.showResults;
       if (state.showResults) drawBars('displayBars', state, true);
       scheduleDisplayFitV2();
     }
 
-    function displayOptionsMarkupV2(options, answerColor) {
+    function displayOptionsMarkupV2(options, answerColor, useEventBookCount) {
       const list = Array.isArray(options) ? options : [];
+      if (useEventBookCount) {
+        const columns = bookDisplayColumnsV2(list.length);
+        const gap = list.length >= 13 ? 8 : 12;
+        const width = list.length === 1
+          ? '48%'
+          : (list.length === 2 ? 'calc(42% - 6px)' : `calc(${(100 / columns).toFixed(4)}% - ${(gap * (columns - 1) / columns).toFixed(2)}px)`);
+        const classes = `display-options-board book-number-options${list.length >= 9 ? ' compact' : ''}`;
+        const color = normalizeClientColorV2(answerColor, '#372c21');
+        return `<div class="${classes}" style="--book-option-gap:${gap}px;--book-option-width:${width}">${list.map(option => `<div class="display-option" style="color:${color}">${escapeHtml(option)}</div>`).join('')}</div>`;
+      }
       const twoColumns = list.length >= 4;
       const rows = Math.ceil(list.length / 2);
       const classes = `display-options-board${list.length <= 3 ? ' sparse' : ''}${twoColumns ? ' two-columns' : ''}${list.length >= 9 ? ' compact' : ''}`;
       const style = twoColumns ? ` style="--option-rows:${rows}"` : '';
       const color = normalizeClientColorV2(answerColor, '#372c21');
       return `<div class="${classes}"${style}>${list.map(option => `<div class="display-option" style="color:${color}">${escapeHtml(option)}</div>`).join('')}</div>`;
+    }
+
+    function bookDisplayColumnsV2(count) {
+      const total = Math.max(1, Math.min(15, Number(count) || 1));
+      if (total <= 5) return total;
+      if (total <= 8) return Math.ceil(total / 2);
+      if (total === 9) return 3;
+      if (total === 10) return 5;
+      if (total <= 12) return 4;
+      return 5;
     }
 
     function applyDisplayQuestionSizingV2(element, text) {
@@ -4247,23 +5080,24 @@
       const quizResults = state.type === 'quiz_results';
       const interstitial = state.type === 'interstitial';
       const adaptive = state.type !== 'title';
-      const manyOptions = adaptive && Array.isArray(state.options) && state.options.length >= 12;
-      // На слайдах с 12–15 вариантами фотография полезна во время вопроса,
+      const manyOptions = adaptive && Array.isArray(state.options) && state.options.length >= 9;
+      // На слайдах с 9–15 вариантами фотография полезна во время вопроса,
       // но при показе результатов она отнимает место у диаграммы. На доске
       // освобождаем всю ширину для столбиков; фото снова появится, если ведущий
       // вернётся к экрану вариантов.
       const effectivePhoto = Boolean(hasPhoto) && !(manyOptions && Boolean(state.showResults));
       if (stage) {
-        stage.classList.remove('book-card-collecting-stage', 'embedded-book-title-stage');
+        stage.classList.remove('book-card-collecting-stage', 'embedded-book-title-stage', 'book-reaction-stage');
         stage.classList.toggle('adaptive-display-stage', adaptive);
         stage.classList.toggle('image-choice-stage', adaptive && isImageChoiceTypeV2(state.type));
         stage.classList.toggle('visual-blitz-stage', adaptive && isVisualBlitzTypeV2(state.type));
+        stage.classList.toggle('multiple-choice-stage', adaptive && state.type === 'multiple_choice');
         stage.classList.toggle('many-options-stage', manyOptions);
         stage.classList.toggle('results-visible-stage', adaptive && Boolean(state.showResults));
         stage.classList.remove('content-tight', 'content-very-tight');
       }
       if (grid) {
-        grid.classList.remove('book-card-title-layout', 'embedded-book-title-layout');
+        grid.classList.remove('book-card-title-layout', 'embedded-book-title-layout', 'book-presentation-layout', 'has-book-photo');
         grid.classList.toggle('title-layout', state.type === 'title');
         grid.classList.toggle('display-adaptive-layout', adaptive);
         grid.classList.toggle('has-slide-photo', adaptive && effectivePhoto);
@@ -4315,8 +5149,9 @@
       const headingColor = normalizeClientColorV2(state.titleColor, '#372c21');
       const mainColor = normalizeClientColorV2(state.questionColor, '#372c21');
       const commentColor = normalizeClientColorV2(state.answerColor, '#6b5647');
-      const media = mediaCount ? `<div class="interstitial-media ${mediaCount === 1 ? 'single-media' : ''}">
-        ${hasPhoto ? `<img src="${escapeHtml(photo)}" alt="Изображение слайда">` : ''}
+      const softPhoto = hasPhoto && state.softPhotoEdges !== false;
+      const media = mediaCount ? `<div class="interstitial-media ${mediaCount === 1 ? 'single-media' : ''}${softPhoto ? ' soft-photo-media' : ''}">
+        ${hasPhoto ? `<img class="${softPhoto ? 'soft-photo-edges' : ''}" src="${escapeHtml(photo)}" alt="Изображение слайда">` : ''}
         ${hasVideo ? `<video src="${escapeHtml(video)}" ${previewMode ? 'controls' : 'controls autoplay'} playsinline preload="auto"></video>` : ''}
       </div>` : '';
       return `<div class="interstitial-layout ${mediaCount ? '' : 'no-media'} ${layoutClass}" style="--interstitial-heading-color:${headingColor};--interstitial-main-color:${mainColor};--interstitial-comment-color:${commentColor}">
@@ -4590,18 +5425,20 @@
         } else {
           stopDisplayAudioV2();
         }
-        if (state.type === 'title' || state.type === 'book_card_module') {
+        if (state.type === 'title' || (state.type === 'book_card_module' && state.bookPhase === 'collecting')) {
           if (aside) aside.hidden = false;
           if (bookCardMode) updateBookDisplayLayoutV2(state);
           else updateDisplayLayoutV2(state, false);
           prefetchNextDisplayMediaV2(current || state);
           return;
         }
-        if (media.photo && !interstitial) {
+        if (media.photo && !interstitial && !bookCardMode) {
           const photo = document.getElementById('displayPhotoV2');
-          if (photo) photo.src = media.photo;
-          if (bookCardMode) updateBookDisplayLayoutV2(state);
-          else updateDisplayLayoutV2(state, true);
+          if (photo) {
+            photo.src = media.photo;
+            photo.classList.toggle('soft-photo-edges', state.softPhotoEdges !== false);
+          }
+          updateDisplayLayoutV2(state, true);
         } else {
           if (bookCardMode) updateBookDisplayLayoutV2(state);
           else updateDisplayLayoutV2(state, false);
@@ -4939,144 +5776,3 @@
   </script>
 </body>
 </html>
-_(copy[20]);
-      if (copy[20] !== bookReactionsVisible) { copy[20] = bookReactionsVisible; changed = true; }
-      const status = normalizeEventStatusV2_(copy[4]);
-      if (copy[4] !== status) { copy[4] = status; changed = true; }
-      if (changed) events.getRange(index + 2, 1, 1, V2_SHEETS.events.length).setValues([copy]);
-    });
-  }
-  writeHeaderV2_(slides, V2_SHEETS.slides);
-  writeHeaderV2_(participants, V2_SHEETS.participants);
-  writeHeaderV2_(responses, V2_SHEETS.responses);
-  writeHeaderV2_(media, V2_SHEETS.media);
-  writeHeaderV2_(bookCards, V2_SHEETS.bookCards);
-  writeHeaderV2_(bookReactions, V2_SHEETS.bookReactions);
-  const participantRows = getBodyValuesV2_(participants);
-  participantRows.forEach(function(row, index) {
-    if (row[4]) return;
-    const number = Number(row[1]) || index + 1;
-    participants.getRange(index + 2, 5).setValue('Участник №' + number);
-  });
-  removeUnsupportedSlidesV2_(db);
-  listEventsV2_(db).forEach(function(event) {
-    let eventSlides = listSlidesV2_(db, event.id);
-    if (!eventSlides.some(function(slide) { return slide.type === 'title'; })) {
-      const titleSlideId = 'slide-' + compactUuidV2_();
-      slides.appendRow([
-        event.id, titleSlideId, eventSlides.length + 1, 'title', event.title,
-        JSON.stringify({ applyBackgroundAll: false, backgroundFileId: '', backgroundDisabled: false }), ''
-      ]);
-      reorderSlideAfterV2_(db, event.id, titleSlideId, '');
-      eventSlides = listSlidesV2_(db, event.id);
-    }
-    if (eventSlides.length && !eventSlides.some(function(slide) { return slide.id === event.activeSlideId; })) {
-      setEventRuntimeV2_(db, event.id, { activeSlideId: eventSlides[0].id });
-    }
-    if (!eventSlides.length && event.activeSlideId) setEventRuntimeV2_(db, event.id, { activeSlideId: '' });
-  });
-}
-
-function removeUnsupportedSlidesV2_(db) {
-  const slideSheet = db.getSheetByName('Slides');
-  const responseSheet = db.getSheetByName('Responses');
-  const removed = {};
-  for (let row = slideSheet.getLastRow(); row >= 2; row -= 1) {
-    const values = slideSheet.getRange(row, 1, 1, 4).getValues()[0];
-    const eventId = String(values[0] || '');
-    const slideId = String(values[1] || '');
-    const type = String(values[3] || '');
-    if (V2_SUPPORTED_SLIDE_TYPES.indexOf(type) !== -1) continue;
-    removed[eventId + '\u0000' + slideId] = true;
-    slideSheet.deleteRow(row);
-  }
-  for (let row = responseSheet.getLastRow(); row >= 2; row -= 1) {
-    const values = responseSheet.getRange(row, 1, 1, 2).getValues()[0];
-    if (removed[String(values[0] || '') + '\u0000' + String(values[1] || '')]) responseSheet.deleteRow(row);
-  }
-  listEventsV2_(db).forEach(function(event) {
-    const remaining = listSlidesV2_(db, event.id);
-    remaining.forEach(function(slide, index) {
-      slideSheet.getRange(findSlideRowV2_(slideSheet, event.id, slide.id), 3).setValue(index + 1);
-    });
-    const activeExists = remaining.some(function(slide) { return slide.id === event.activeSlideId; });
-    if (!activeExists) {
-      const changes = {
-        activeSlideId: remaining.length ? remaining[0].id : '',
-        showResults: false,
-        answersOpen: false,
-        updatedAt: new Date()
-      };
-      if (!remaining.length && event.status === 'running') changes.status = 'completed';
-      setEventRuntimeV2_(db, event.id, changes);
-      if (!remaining.length && event.status === 'running') {
-        deleteRowsByEventV2_(db.getSheetByName('Participants'), event.id);
-        deleteRowsByEventV2_(responseSheet, event.id);
-      }
-    }
-  });
-}
-
-function writeHeaderV2_(sheet, columns) {
-  sheet.getRange(1, 1, 1, columns.length).setValues([columns]);
-  sheet.setFrozenRows(1);
-  sheet.getRange(1, 1, 1, columns.length).setFontWeight('bold').setBackground('#efe7db');
-}
-
-function requireAdminV2_(token) {
-  if (String(token || '') !== V2_APP.adminToken) throw new Error('Ссылка администратора недействительна.');
-}
-
-function requireAdminEventV2_(db, eventId) {
-  const event = readEventV2_(db, eventId);
-  if (event.adminToken !== V2_APP.adminToken) throw new Error('Нет доступа к мероприятию.');
-  return event;
-}
-
-function requireJoinV2_(event, token) {
-  if (!event.joinToken || String(token || '') !== event.joinToken) throw new Error('Ссылка участника недействительна.');
-}
-
-function requireDisplayV2_(event, token) {
-  if (!event.displayToken || String(token || '') !== event.displayToken) throw new Error('Ссылка экрана недействительна.');
-}
-
-function requireEditableEventV2_(event) {
-  if (event.status === 'running') throw new Error('Во время проведения редактирование заблокировано.');
-}
-
-function requireRunningEventV2_(event) {
-  if (event.status !== 'running') throw new Error('Мероприятие сейчас не проводится.');
-}
-
-function cleanTextV2_(value) {
-  return String(value || '').replace(/\s+/g, ' ').trim();
-}
-
-function cleanParticipantNameV2_(value) {
-  const name = cleanTextV2_(value);
-  if (!name) throw new Error('Введите своё имя.');
-  if (name.length > 40) throw new Error('Сократите имя до 40 символов.');
-  return name;
-}
-
-function asBooleanV2_(value) {
-  return value === true || String(value).toLowerCase() === 'true';
-}
-
-function normalizeStoredDateV2_(value) {
-  if (Object.prototype.toString.call(value) === '[object Date]' && !isNaN(value.getTime())) {
-    return Utilities.formatDate(value, Session.getScriptTimeZone() || 'Europe/Moscow', 'yyyy-MM-dd');
-  }
-  const text = String(value || '').trim();
-  const match = text.match(/^\d{4}-\d{2}-\d{2}/);
-  return match ? match[0] : Utilities.formatDate(new Date(), Session.getScriptTimeZone() || 'Europe/Moscow', 'yyyy-MM-dd');
-}
-
-function compactUuidV2_() {
-  return Utilities.getUuid().replace(/-/g, '').slice(0, 14);
-}
-
-function randomTokenV2_(prefix) {
-  return prefix + '-' + Utilities.getUuid().replace(/-/g, '').slice(0, 20);
-}

@@ -1,11 +1,20 @@
+let scriptAccessKeys_;
+
+function requireScriptAccessKey_(property) {
+  if (!scriptAccessKeys_) scriptAccessKeys_ = PropertiesService.getScriptProperties().getProperties();
+  const value = String(scriptAccessKeys_[property] || "").trim();
+  if (!value) throw new Error("Укажите свойство скрипта " + property + " в настройках Apps Script.");
+  return value;
+}
+
 const APP = Object.freeze({
   eventId: 'literary-pies-pilot',
   slideId: 'question-1',
   title: 'Литературные пироги — пилот',
   question: 'Какого книжного ингредиента сегодня хочется больше всего?',
   options: ['Тайна', 'Приключение', 'Юмор', 'Любовь'],
-  hostToken: 'REPLACE_HOST_TOKEN',
-  displayToken: 'REPLACE_DISPLAY_TOKEN'
+  get hostToken() { return requireScriptAccessKey_('KP_LEGACY_HOST_TOKEN'); },
+  get displayToken() { return requireScriptAccessKey_('KP_LEGACY_DISPLAY_TOKEN'); }
 });
 
 const RECIPE_BOOK_OPTIONS = Object.freeze([
@@ -811,8 +820,8 @@ const V2_APP = Object.freeze({
   legacyTitle: 'Литературные пироги — пилот',
   legacyQuestion: 'Какого книжного ингредиента сегодня хочется больше всего?',
   legacyOptions: ['Тайна', 'Приключение', 'Юмор', 'Любовь'],
-  adminToken: 'kp-host-7f8e0f10a73b4c1f',
-  legacyDisplayToken: 'kp-display-529a91b7c48e4f3a'
+  get adminToken() { return requireScriptAccessKey_('KP_ADMIN_TOKEN'); },
+  get legacyDisplayToken() { return requireScriptAccessKey_('KP_LEGACY_DISPLAY_TOKEN'); }
 });
 
 const V2_SHEETS = Object.freeze({
@@ -821,10 +830,14 @@ const V2_SHEETS = Object.freeze({
     'admin_token', 'join_token', 'display_token', 'active_slide_id',
     'show_results', 'answers_open', 'created_at', 'updated_at', 'event_mode',
     'quiz_result_view', 'music_enabled', 'music_revision',
-    'book_phase', 'active_book_number', 'book_step', 'book_reactions_visible'
+    'book_phase', 'active_book_number', 'book_step', 'book_reactions_visible',
+    'book_count'
   ],
   slides: ['event_id', 'slide_id', 'order_no', 'type', 'title', 'content/config', 'image_file_id'],
-  participants: ['event_id', 'participant_id', 'participant_token', 'joined_at', 'participant_name'],
+  participants: [
+    'event_id', 'participant_id', 'participant_token', 'joined_at', 'participant_name',
+    'device_key', 'device_label', 'last_seen_at'
+  ],
   responses: ['event_id', 'slide_id', 'participant_id', 'answer', 'submitted_at', 'updated_at'],
   media: ['media_id', 'event_id', 'slide_id', 'role', 'mime_type', 'part_no', 'data_chunk', 'created_at'],
   bookCards: [
@@ -837,7 +850,7 @@ const V2_SHEETS = Object.freeze({
   bookReactions: ['event_id', 'book_number', 'participant_id', 'reaction', 'submitted_at', 'module_slide_id']
 });
 
-const V2_SCHEMA_VERSION = '14-configurable-book-card-questions';
+const V2_SCHEMA_VERSION = '16-participant-device-dedup';
 const V2_SCHEMA_VERSION_PROPERTY = 'KP_SCHEMA_VERSION';
 const V2_SUPPORTED_SLIDE_TYPES = Object.freeze([
   'title', 'interstitial', 'single_choice', 'multiple_choice', 'free_text', 'image_choice',
@@ -850,6 +863,9 @@ const V2_RUNTIME_LOCK_TIMEOUT_MS = 1500;
 const V2_RUNTIME_BUSY_MESSAGE = 'Данные сейчас обновляются. Повторите действие.';
 const V2_LIVE_CACHE_TTL_SECONDS = 21600;
 const V2_LIVE_CACHE_PREFIX = 'kp-live-runtime-v1-';
+const V2_LIVE_REVISION_PREFIX = 'KP_LIVE_REVISION_V2_';
+const V2_RECONNECT_QR_DURATION_MS = 20000;
+const V2_RECONNECT_QR_PREFIX = 'KP_RECONNECT_QR_UNTIL_V2_';
 // A larger chunk keeps an ordinary 15-30 person event in one cache value.
 // This matters because every extra chunk adds another CacheService read on
 // every phone and on the public screen.
@@ -867,6 +883,24 @@ function withRuntimeLockV2_(operation) {
 
 function liveRuntimeCacheKeyV2_(eventId) {
   return V2_LIVE_CACHE_PREFIX + String(eventId || '');
+}
+
+function liveRuntimeRevisionKeyV2_(eventId) {
+  return V2_LIVE_REVISION_PREFIX + String(eventId || '');
+}
+
+function publishLiveRuntimeRevisionV2_(eventId, revision) {
+  try {
+    PropertiesService.getScriptProperties().setProperty(
+      liveRuntimeRevisionKeyV2_(eventId), String(Number(revision) || Date.now())
+    );
+  } catch (_) {}
+}
+
+function publishedLiveRuntimeRevisionV2_(eventId) {
+  try {
+    return Number(PropertiesService.getScriptProperties().getProperty(liveRuntimeRevisionKeyV2_(eventId))) || 0;
+  } catch (_) { return 0; }
 }
 
 function readEventRuntimeSnapshotV2_(db, eventId) {
@@ -909,6 +943,7 @@ function cacheLiveRuntimeSnapshotV2_(snapshot, eventId, bumpRevision) {
       cache.put(baseKey, JSON.stringify({ revision: snapshot.revision, partKeys: partKeys }), V2_LIVE_CACHE_TTL_SECONDS);
     }
   } catch (_) {}
+  if (bumpRevision !== false) publishLiveRuntimeRevisionV2_(eventId, snapshot.revision);
   return snapshot;
 }
 
@@ -936,6 +971,14 @@ function refreshLiveRuntimeSnapshotV2_(db, eventId) {
   return cacheLiveRuntimeSnapshotV2_(readEventRuntimeSnapshotV2_(db, eventId), eventId, true);
 }
 
+function refreshLiveRuntimeSnapshotIfChangedV2_(db, eventId, snapshot) {
+  const current = snapshot || getLiveRuntimeSnapshotV2_(db, eventId);
+  const publishedRevision = publishedLiveRuntimeRevisionV2_(eventId);
+  return publishedRevision > Number(current.revision || 0)
+    ? refreshLiveRuntimeSnapshotV2_(db, eventId)
+    : current;
+}
+
 function refreshLiveAudienceSnapshotV2_(db, eventId, snapshot, includeBookData, publishSnapshot) {
   const id = String(eventId || '');
   const fresh = snapshot || getLiveRuntimeSnapshotV2_(db, id);
@@ -954,6 +997,8 @@ function refreshLiveAudienceSnapshotV2_(db, eventId, snapshot, includeBookData, 
 
 function removeLiveRuntimeSnapshotV2_(eventId) {
   try { CacheService.getScriptCache().remove(liveRuntimeCacheKeyV2_(eventId)); }
+  catch (_) {}
+  try { PropertiesService.getScriptProperties().deleteProperty(liveRuntimeRevisionKeyV2_(eventId)); }
   catch (_) {}
 }
 
@@ -1066,7 +1111,7 @@ function createEvent(adminToken, draft) {
       eventId, payload.title, payload.date, payload.description, 'draft',
       V2_APP.adminToken, randomTokenV2_('kp-join'), randomTokenV2_('kp-display'), '',
       false, false, now, now, payload.mode, 'all', false, 0,
-      'collecting', '', 0, false
+      'collecting', '', 0, false, payload.bookCount
     ]);
     const titleSlideId = 'slide-' + compactUuidV2_();
     db.getSheetByName('Slides').appendRow([
@@ -1101,10 +1146,20 @@ function saveEvent(adminToken, eventId, draft) {
   try {
     const event = requireAdminEventV2_(db, eventId);
     requireEditableEventV2_(event);
+    const bookCountChanged = payload.bookCount !== event.bookCount;
+    if (bookCountChanged) {
+      const hasResponses = getBodyValuesV2_(db.getSheetByName('Responses')).some(function(row) { return String(row[0]) === String(event.id); });
+      const hasBookParticipation = getBodyValuesV2_(db.getSheetByName('BookCards')).some(function(row) { return String(row[0]) === String(event.id); });
+      if (hasResponses || hasBookParticipation) {
+        throw new Error('Количество книг можно менять только до начала заполнения. Сначала очистите результаты мероприятия.');
+      }
+    }
     const sheet = db.getSheetByName('Events');
     const row = findEventRowV2_(sheet, event.id);
     sheet.getRange(row, 2, 1, 3).setValues([[payload.title, payload.date, payload.description]]);
     sheet.getRange(row, 13).setValue(new Date());
+    sheet.getRange(row, 22).setValue(payload.bookCount);
+    if (bookCountChanged) updateBoundBookNumberSlidesV2_(db, event.id, payload.bookCount);
     const titleSlide = listSlidesV2_(db, event.id).find(function(slide) { return slide.type === 'title'; });
     if (titleSlide) {
       db.getSheetByName('Slides').getRange(findSlideRowV2_(db.getSheetByName('Slides'), event.id, titleSlide.id), 5)
@@ -1112,6 +1167,43 @@ function saveEvent(adminToken, eventId, draft) {
     }
     return eventForAdminV2_(db, readEventV2_(db, event.id));
   } finally { lock.releaseLock(); }
+}
+
+function updateBoundBookNumberSlidesV2_(db, eventId, bookCount) {
+  const sheet = db.getSheetByName('Slides');
+  const options = bookNumberOptionsV2_(bookCount);
+  const rows = getBodyValuesV2_(sheet);
+  rows.forEach(function(row, index) {
+    if (String(row[0]) !== String(eventId)) return;
+    const type = normalizeSlideTypeV2_(row[3]);
+    if (['single_choice', 'multiple_choice'].indexOf(type) === -1) return;
+    let config = {};
+    try { config = JSON.parse(String(row[5] || '{}')); } catch (_) {}
+    if (!asBooleanV2_(config.useEventBookCount)) return;
+    config.options = options.slice();
+    sheet.getRange(index + 2, 6).setValue(JSON.stringify(config));
+  });
+}
+
+function migrateBoundBookNumberSlidesV2_(eventsSheet, slidesSheet) {
+  const eventCounts = {};
+  getBodyValuesV2_(eventsSheet).forEach(function(row) {
+    eventCounts[String(row[0] || '')] = normalizeEventBookCountV2_(row[21]);
+  });
+  const legacyOptions = bookNumberOptionsV2_(V2_BOOK_MAX_NUMBER);
+  getBodyValuesV2_(slidesSheet).forEach(function(row, index) {
+    const type = normalizeStoredSlideTypeV2_(row[3]);
+    if (['single_choice', 'multiple_choice'].indexOf(type) === -1) return;
+    let config = {};
+    try { config = JSON.parse(String(row[5] || '{}')); } catch (_) {}
+    const storedOptions = Array.isArray(config.options) ? config.options.map(String) : [];
+    const legacyNumberSlide = storedOptions.length === legacyOptions.length &&
+      storedOptions.every(function(option, optionIndex) { return option === legacyOptions[optionIndex]; });
+    if (!asBooleanV2_(config.useEventBookCount) && !legacyNumberSlide) return;
+    config.useEventBookCount = true;
+    config.options = bookNumberOptionsV2_(eventCounts[String(row[0] || '')]);
+    slidesSheet.getRange(index + 2, 6).setValue(JSON.stringify(config));
+  });
 }
 
 function deleteEvent(adminToken, eventId) {
@@ -1154,7 +1246,7 @@ function createSlide(adminToken, eventId, draft) {
     const event = requireAdminEventV2_(db, eventId);
     requireEditableEventV2_(event);
     const slides = listSlidesV2_(db, event.id);
-    const prepared = normalizeSlideDraftV2_(draft, null, []);
+    const prepared = normalizeSlideDraftV2_(draft, null, [], event);
     requireSlideAllowedForEventV2_(event, prepared.type, false);
     if (prepared.type === 'title' && slides.some(function(slide) { return slide.type === 'title'; })) {
       throw new Error('В мероприятии уже есть титульный слайд.');
@@ -1189,7 +1281,7 @@ function saveSlide(adminToken, eventId, draft) {
     requireEditableEventV2_(event);
     const previous = readSlideV2_(db, event.id, slideId);
     const responseRows = responsesForSlideV2_(db, event.id, slideId);
-    const prepared = normalizeSlideDraftV2_(payload, previous, responseRows);
+    const prepared = normalizeSlideDraftV2_(payload, previous, responseRows, event);
     if (previous.type === 'quiz_results' && prepared.type !== 'quiz_results') {
       throw new Error('Итоговый экран викторины изменять нельзя.');
     }
@@ -1394,7 +1486,7 @@ function getConductState(adminToken, eventId, forceAuthoritative) {
   requireAdminV2_(adminToken);
   const db = ensureStoreV2_();
   const id = String(eventId || '');
-  const snapshot = getLiveRuntimeSnapshotV2_(db, id);
+  const snapshot = refreshLiveRuntimeSnapshotIfChangedV2_(db, id, getLiveRuntimeSnapshotV2_(db, id));
   const event = readEventFromSnapshotV2_(snapshot, id);
   if (event.adminToken !== V2_APP.adminToken) throw new Error('Нет доступа к мероприятию.');
   requireRunningEventV2_(event);
@@ -1418,7 +1510,7 @@ function getBookAdminLiveState(adminToken, eventId, forceAuthoritative) {
   requireAdminV2_(adminToken);
   const db = ensureStoreV2_();
   const id = String(eventId || '');
-  const snapshot = getLiveRuntimeSnapshotV2_(db, id);
+  const snapshot = refreshLiveRuntimeSnapshotIfChangedV2_(db, id, getLiveRuntimeSnapshotV2_(db, id));
   const event = readEventFromSnapshotV2_(snapshot, id);
   if (event.adminToken !== V2_APP.adminToken) throw new Error('Нет доступа к мероприятию.');
   requireRunningEventV2_(event);
@@ -1443,6 +1535,13 @@ function activateSlide(adminToken, eventId, slideId) {
     const slide = slides.find(function(item) { return item.id === String(slideId || ''); });
     if (!slide) throw new Error('Слайд не найден.');
     const currentSlide = slides.find(function(item) { return item.id === event.activeSlideId; });
+    // Команда перехода может быть повторно отправлена браузером после временной
+    // задержки связи. Если первый вызов уже открыл нужный слайд, повторный
+    // вызов должен быть полностью безопасным: не закрывать ответы, не скрывать
+    // результаты и не сбрасывать состояние книжного модуля.
+    if (currentSlide && currentSlide.id === slide.id) {
+      return buildConductStateV2_(db, event.id, snapshot);
+    }
     const changes = {
       activeSlideId: slide.id, showResults: false,
       answersOpen: acceptsAnswersV2_(slide.type) && (!currentSlide || slide.orderNo > currentSlide.orderNo),
@@ -1558,7 +1657,38 @@ function setVotingState(adminToken, eventId, action) {
   });
 }
 
-function joinParticipant(eventId, joinToken, existingToken, requestedName) {
+function cleanParticipantDeviceKeyV2_(value) {
+  const key = String(value || '').trim();
+  return /^kp-device-v1-[a-f0-9]{16,64}$/i.test(key) ? key.toLowerCase() : '';
+}
+
+function cleanParticipantDeviceLabelV2_(value) {
+  return cleanTextV2_(value).slice(0, 80);
+}
+
+function findParticipantSheetRowV2_(sheet, eventId, participantToken) {
+  const token = String(participantToken || '');
+  const rows = getBodyValuesV2_(sheet);
+  const index = rows.findIndex(function(row) {
+    return String(row[0]) === String(eventId || '') && String(row[2]) === token;
+  });
+  return index < 0 ? 0 : index + 2;
+}
+
+function updateParticipantDeviceV2_(sheet, snapshot, event, participantRow, deviceKey, deviceLabel, now) {
+  if (!participantRow) return;
+  const token = String(participantRow[2] || '');
+  const sheetRow = findParticipantSheetRowV2_(sheet, event.id, token);
+  if (!sheetRow) return;
+  const nextKey = deviceKey || String(participantRow[5] || '');
+  const nextLabel = deviceLabel || String(participantRow[6] || '');
+  sheet.getRange(sheetRow, 6, 1, 3).setValues([[nextKey, nextLabel, now]]);
+  participantRow[5] = nextKey;
+  participantRow[6] = nextLabel;
+  participantRow[7] = now;
+}
+
+function joinParticipant(eventId, joinToken, existingToken, requestedName, participantDeviceKey, participantDeviceLabel) {
   const db = ensureStoreV2_();
   return withRuntimeLockV2_(function() {
     const snapshot = getLiveRuntimeSnapshotV2_(db, eventId);
@@ -1567,13 +1697,31 @@ function joinParticipant(eventId, joinToken, existingToken, requestedName) {
     requireRunningEventV2_(event);
     const sheet = db.getSheetByName('Participants');
     const token = String(existingToken || '');
+    const deviceKey = cleanParticipantDeviceKeyV2_(participantDeviceKey);
+    const deviceLabel = cleanParticipantDeviceLabelV2_(participantDeviceLabel);
+    const now = new Date();
     const existing = token && snapshot.participants.find(function(row) {
       return row[0] === event.id && row[2] === token;
     });
     if (existing) {
       const participantNumber = Number(existing[1]);
       const participantName = String(existing[4] || ('Участник №' + participantNumber));
+      updateParticipantDeviceV2_(sheet, snapshot, event, existing, deviceKey, deviceLabel, now);
+      cacheLiveRuntimeSnapshotV2_(snapshot, event.id, true);
       return participantPayloadFromSnapshotV2_(snapshot, event, participantNumber, token, participantName);
+    }
+    const deviceMatch = deviceKey && snapshot.participants.find(function(row) {
+      return row[0] === event.id && String(row[5] || '') === deviceKey;
+    });
+    if (deviceMatch) {
+      const participantNumber = Number(deviceMatch[1]);
+      const participantToken = String(deviceMatch[2] || '');
+      const participantName = String(deviceMatch[4] || ('Участник №' + participantNumber));
+      updateParticipantDeviceV2_(sheet, snapshot, event, deviceMatch, deviceKey, deviceLabel, now);
+      cacheLiveRuntimeSnapshotV2_(snapshot, event.id, true);
+      const payload = participantPayloadFromSnapshotV2_(snapshot, event, participantNumber, participantToken, participantName);
+      payload.reconnected = true;
+      return payload;
     }
     const nextNumber = snapshot.participants.filter(function(row) { return row[0] === event.id; })
       .reduce(function(maximum, row) { return Math.max(maximum, Number(row[1]) || 0); }, 0) + 1;
@@ -1585,11 +1733,16 @@ function joinParticipant(eventId, joinToken, existingToken, requestedName) {
       });
       if (duplicate) throw new Error('Это имя уже занято. Добавьте фамилию или другую букву.');
     }
-    const participantRow = [event.id, nextNumber, newToken, new Date(), name];
+    const participantRow = [event.id, nextNumber, newToken, now, name, deviceKey, deviceLabel, now];
     sheet.appendRow(participantRow);
     snapshot.participants.push(participantRow);
+    const joinedAsLateListener = assignLateEmbeddedBookListenerV2_(db, snapshot, event, {
+      number: nextNumber, token: newToken, name: name
+    });
     cacheLiveRuntimeSnapshotV2_(snapshot, event.id, true);
-    return participantPayloadFromSnapshotV2_(snapshot, event, nextNumber, newToken, name);
+    const payload = participantPayloadFromSnapshotV2_(snapshot, event, nextNumber, newToken, name);
+    if (joinedAsLateListener) payload.joinedAsLateListener = true;
+    return payload;
   });
 }
 
@@ -1615,6 +1768,154 @@ function getParticipantState(eventId, joinToken, participantToken) {
   };
 }
 
+function participantActivityCountV2_(snapshot, eventId, participantNumber) {
+  const eventKey = String(eventId || '');
+  const number = Number(participantNumber || 0);
+  return snapshot.responses.filter(function(row) {
+    return String(row[0]) === eventKey && Number(row[2]) === number;
+  }).length + snapshot.bookCards.filter(function(row) {
+    return String(row[0]) === eventKey && Number(row[2]) === number;
+  }).length + snapshot.bookReactions.filter(function(row) {
+    return String(row[0]) === eventKey && Number(row[2]) === number;
+  }).length;
+}
+
+function replaceSheetBodyV2_(sheet, rows, columnCount) {
+  const lastRow = sheet.getLastRow();
+  if (lastRow >= 2) sheet.getRange(2, 1, lastRow - 1, Math.max(columnCount, sheet.getLastColumn())).clearContent();
+  if (rows.length) {
+    const normalized = rows.map(function(row) {
+      const copy = row.slice(0, columnCount);
+      while (copy.length < columnCount) copy.push('');
+      return copy;
+    });
+    sheet.getRange(2, 1, normalized.length, columnCount).setValues(normalized);
+  }
+}
+
+function participantMergeTimestampV2_(value) {
+  const date = value instanceof Date ? value : new Date(value || 0);
+  return isNaN(date.getTime()) ? 0 : date.getTime();
+}
+
+function mergeParticipantRowsV2_(rows, eventId, sourceNumber, targetNumber, participantIndex, keyIndexes, updatedIndex, mutate) {
+  const eventKey = String(eventId || '');
+  const output = [];
+  const positions = {};
+  rows.forEach(function(row) {
+    const copy = row.slice();
+    if (String(copy[0]) !== eventKey) {
+      output.push(copy);
+      return;
+    }
+    const originalNumber = Number(copy[participantIndex]);
+    if (originalNumber !== sourceNumber && originalNumber !== targetNumber) {
+      output.push(copy);
+      return;
+    }
+    if (originalNumber === sourceNumber) {
+      copy[participantIndex] = targetNumber;
+      if (mutate) mutate(copy);
+    }
+    const key = keyIndexes.map(function(index) { return String(copy[index] || ''); }).join('|');
+    if (!Object.prototype.hasOwnProperty.call(positions, key)) {
+      positions[key] = output.length;
+      output.push(copy);
+      return;
+    }
+    const position = positions[key];
+    if (participantMergeTimestampV2_(copy[updatedIndex]) >= participantMergeTimestampV2_(output[position][updatedIndex])) {
+      output[position] = copy;
+    }
+  });
+  return output;
+}
+
+function participantAdminResultV2_(db, event) {
+  const snapshot = refreshLiveRuntimeSnapshotV2_(db, event.id);
+  return { state: buildConductStateV2_(db, event.id, snapshot), links: buildLinksV2_(event) };
+}
+
+function removeParticipantConnection(adminToken, eventId, participantNumber) {
+  requireAdminV2_(adminToken);
+  const db = ensureStoreV2_();
+  return withRuntimeLockV2_(function() {
+    const snapshot = refreshLiveAudienceSnapshotV2_(db, eventId, getLiveRuntimeSnapshotV2_(db, eventId), true, false);
+    const event = readEventFromSnapshotV2_(snapshot, eventId);
+    requireRunningEventV2_(event);
+    const number = Number(participantNumber || 0);
+    if (!snapshot.participants.some(function(row) { return String(row[0]) === String(event.id) && Number(row[1]) === number; })) {
+      throw new Error('Подключение участника уже отсутствует.');
+    }
+    if (participantActivityCountV2_(snapshot, event.id, number) > 0) {
+      throw new Error('У этого участника уже есть ответы. Используйте объединение, чтобы их не потерять.');
+    }
+    const rows = getBodyValuesV2_(db.getSheetByName('Participants')).filter(function(row) {
+      return !(String(row[0]) === String(event.id) && Number(row[1]) === number);
+    });
+    replaceSheetBodyV2_(db.getSheetByName('Participants'), rows, V2_SHEETS.participants.length);
+    return participantAdminResultV2_(db, event);
+  });
+}
+
+function mergeParticipantConnections(adminToken, eventId, sourceParticipantNumber, targetParticipantNumber) {
+  requireAdminV2_(adminToken);
+  const db = ensureStoreV2_();
+  return withRuntimeLockV2_(function() {
+    const snapshot = refreshLiveAudienceSnapshotV2_(db, eventId, getLiveRuntimeSnapshotV2_(db, eventId), true, false);
+    const event = readEventFromSnapshotV2_(snapshot, eventId);
+    requireRunningEventV2_(event);
+    const sourceNumber = Number(sourceParticipantNumber || 0);
+    const targetNumber = Number(targetParticipantNumber || 0);
+    if (!sourceNumber || !targetNumber || sourceNumber === targetNumber) throw new Error('Выберите два разных подключения.');
+    const source = snapshot.participants.find(function(row) {
+      return String(row[0]) === String(event.id) && Number(row[1]) === sourceNumber;
+    });
+    const target = snapshot.participants.find(function(row) {
+      return String(row[0]) === String(event.id) && Number(row[1]) === targetNumber;
+    });
+    if (!source || !target) throw new Error('Одно из подключений уже отсутствует.');
+
+    const targetToken = String(target[2] || '');
+    const targetName = String(target[4] || ('Участник №' + targetNumber));
+    const responseSheet = db.getSheetByName('Responses');
+    const responses = mergeParticipantRowsV2_(
+      getBodyValuesV2_(responseSheet), event.id, sourceNumber, targetNumber, 2, [1, 2], 5
+    );
+    replaceSheetBodyV2_(responseSheet, responses, V2_SHEETS.responses.length);
+
+    const bookCardSheet = db.getSheetByName('BookCards');
+    const bookCards = mergeParticipantRowsV2_(
+      getBodyValuesV2_(bookCardSheet), event.id, sourceNumber, targetNumber, 2, [2, 22], 15,
+      function(row) { row[3] = targetToken; row[4] = targetName; }
+    );
+    replaceSheetBodyV2_(bookCardSheet, bookCards, V2_SHEETS.bookCards.length);
+
+    const reactionSheet = db.getSheetByName('BookReactions');
+    const reactions = mergeParticipantRowsV2_(
+      getBodyValuesV2_(reactionSheet), event.id, sourceNumber, targetNumber, 2, [1, 2, 5], 4
+    );
+    replaceSheetBodyV2_(reactionSheet, reactions, V2_SHEETS.bookReactions.length);
+
+    const participantSheet = db.getSheetByName('Participants');
+    const participantRows = getBodyValuesV2_(participantSheet);
+    const mergedParticipants = participantRows.filter(function(row) {
+      return !(String(row[0]) === String(event.id) && Number(row[1]) === sourceNumber);
+    }).map(function(row) {
+      if (String(row[0]) !== String(event.id) || Number(row[1]) !== targetNumber) return row;
+      const copy = row.slice();
+      copy[5] = String(copy[5] || source[5] || '');
+      copy[6] = String(copy[6] || source[6] || '');
+      const sourceSeen = participantMergeTimestampV2_(source[7] || source[3]);
+      const targetSeen = participantMergeTimestampV2_(copy[7] || copy[3]);
+      if (sourceSeen > targetSeen) copy[7] = source[7] || source[3];
+      return copy;
+    });
+    replaceSheetBodyV2_(participantSheet, mergedParticipants, V2_SHEETS.participants.length);
+    return participantAdminResultV2_(db, event);
+  });
+}
+
 function submitAnswer(eventId, joinToken, participantToken, answer, expectedSlideId) {
   const db = ensureStoreV2_();
   return withRuntimeLockV2_(function() {
@@ -1622,7 +1923,8 @@ function submitAnswer(eventId, joinToken, participantToken, answer, expectedSlid
     const event = readEventFromSnapshotV2_(snapshot, eventId);
     requireJoinV2_(event, joinToken);
     requireRunningEventV2_(event);
-    const slide = listSlidesFromSnapshotV2_(snapshot, event.id)
+    const slides = listSlidesFromSnapshotV2_(snapshot, event.id);
+    const slide = slides
       .find(function(item) { return item.id === event.activeSlideId; });
     if (!slide) throw new Error('Слайд не найден.');
     if (expectedSlideId && String(expectedSlideId) !== slide.id) {
@@ -1632,6 +1934,7 @@ function submitAnswer(eventId, joinToken, participantToken, answer, expectedSlid
     if (!event.answersOpen) throw new Error('Ответы сейчас закрыты.');
     const participant = findParticipantFromSnapshotV2_(snapshot, event.id, participantToken);
     if (!participant) throw new Error('Участник не найден. Откройте ссылку заново.');
+    assertParticipantBookChoiceAllowedV2_(snapshot, event, slides, slide, participant.number, answer);
     const storedAnswer = normalizeSubmittedAnswerV2_(answer, slide);
     const existingResponse = snapshot.responses.find(function(row) {
       return row[0] === event.id && row[1] === slide.id && Number(row[2]) === participant.number;
@@ -1651,13 +1954,40 @@ function submitAnswer(eventId, joinToken, participantToken, answer, expectedSlid
 
 function getDisplayState(eventId, displayToken, audioPrepared) {
   const db = ensureStoreV2_();
-  const snapshot = getLiveRuntimeSnapshotV2_(db, eventId);
+  const snapshot = refreshLiveRuntimeSnapshotIfChangedV2_(db, eventId, getLiveRuntimeSnapshotV2_(db, eventId));
   const event = readEventFromSnapshotV2_(snapshot, eventId);
   requireDisplayV2_(event, displayToken);
   if (audioPrepared) markDisplayAudioReadyV2_(event.id);
-  return event.status === 'running'
+  const state = event.status === 'running'
     ? buildPresentationStateFromSnapshotV2_(snapshot, event.id, true)
     : buildDisplayWaitingStateV2_(event, snapshot.revision);
+  state.reconnectQrUntil = event.status === 'running' ? getReconnectQrUntilV2_(event.id) : 0;
+  return state;
+}
+
+function reconnectQrPropertyKeyV2_(eventId) {
+  return V2_RECONNECT_QR_PREFIX + String(eventId || '');
+}
+
+function getReconnectQrUntilV2_(eventId) {
+  const properties = PropertiesService.getScriptProperties();
+  const key = reconnectQrPropertyKeyV2_(eventId);
+  const until = Number(properties.getProperty(key) || 0);
+  if (until > Date.now()) return until;
+  if (until) properties.deleteProperty(key);
+  return 0;
+}
+
+function showReconnectQr(adminToken, eventId) {
+  requireAdminV2_(adminToken);
+  const db = ensureStoreV2_();
+  const event = requireAdminEventV2_(db, eventId);
+  requireRunningEventV2_(event);
+  const until = Date.now() + V2_RECONNECT_QR_DURATION_MS;
+  PropertiesService.getScriptProperties().setProperty(
+    reconnectQrPropertyKeyV2_(event.id), String(until)
+  );
+  return { until: until, durationSeconds: Math.round(V2_RECONNECT_QR_DURATION_MS / 1000) };
 }
 
 function bookFlowContextV2_(snapshot, event) {
@@ -1695,6 +2025,15 @@ const V2_BOOK_REACTIONS = Object.freeze([
 ]);
 const V2_BOOK_MAX_NUMBER = 15;
 const V2_BOOK_FILLED_STATUSES = Object.freeze(['submitted', 'presenting', 'presented']);
+
+function normalizeEventBookCountV2_(value) {
+  const number = Math.floor(Number(value));
+  return number >= 1 && number <= V2_BOOK_MAX_NUMBER ? number : V2_BOOK_MAX_NUMBER;
+}
+
+function bookNumberOptionsV2_(count) {
+  return Array.from({ length: normalizeEventBookCountV2_(count) }, function(_, index) { return String(index + 1); });
+}
 const V2_BOOK_QUESTION_DEFAULTS = Object.freeze([
   { id: 'between_lines', title: 'Вопрос между строк', prompt: 'На какой вопрос Ваша книга ищет ответ и находит ли его?', kind: 'long_text', maxLength: 300, enabled: true },
   { id: 'ingredients', title: 'Ингредиенты книги', prompt: 'Выберите до трёх ингредиентов вашей книги', kind: 'ingredients', maxLength: 0, enabled: true },
@@ -1758,14 +2097,15 @@ function occupiedBookNumbersV2_(snapshot, event, moduleId, exceptParticipantId) 
       Number(row[2]) !== Number(exceptParticipantId || 0);
   }).map(function(row) { return Number(row[1]); })
     .filter(function(number, index, values) {
-      return number <= V2_BOOK_MAX_NUMBER && values.indexOf(number) === index;
+      return number <= event.bookCount && values.indexOf(number) === index;
     }).sort(function(a, b) { return a - b; });
 }
 
-function normalizeBookNumberChoiceV2_(value) {
+function normalizeBookNumberChoiceV2_(value, limit) {
+  const maximum = normalizeEventBookCountV2_(limit);
   const number = Math.floor(Number(value));
-  if (!number || number < 1 || number > V2_BOOK_MAX_NUMBER) {
-    throw new Error('Выберите номер книги от 1 до ' + V2_BOOK_MAX_NUMBER + '.');
+  if (!number || number < 1 || number > maximum) {
+    throw new Error('Выберите номер книги от 1 до ' + maximum + '.');
   }
   return number;
 }
@@ -1791,6 +2131,20 @@ function saveBookParticipationRowV2_(db, snapshot, index, row) {
   }
 }
 
+function assignLateEmbeddedBookListenerV2_(db, snapshot, event, participant) {
+  const context = bookFlowContextV2_(snapshot, event);
+  if (!context || !context.embedded || !participant) return false;
+  const existing = snapshot.bookCards.some(function(row) {
+    return bookCardRowMatchesModuleV2_(row, event, context.moduleId) &&
+      Number(row[2]) === Number(participant.number);
+  });
+  if (existing) return false;
+  const now = new Date();
+  saveBookParticipationRowV2_(db, snapshot, -1,
+    blankBookParticipationRowV2_(event, context, participant, 'listener', '', now));
+  return true;
+}
+
 function chooseBookParticipationRole(eventId, joinToken, participantToken, role, bookNumber) {
   const db = ensureStoreV2_();
   return withRuntimeLockV2_(function() {
@@ -1808,7 +2162,7 @@ function chooseBookParticipationRole(eventId, joinToken, participantToken, role,
     if (existing) throw new Error('Роль уже выбрана. Изменить её может только ведущий.');
     const selectedRole = String(role || '');
     if (['presenter', 'listener'].indexOf(selectedRole) === -1) throw new Error('Выберите способ участия.');
-    const selectedNumber = selectedRole === 'presenter' ? normalizeBookNumberChoiceV2_(bookNumber) : '';
+    const selectedNumber = selectedRole === 'presenter' ? normalizeBookNumberChoiceV2_(bookNumber, event.bookCount) : '';
     if (selectedRole === 'presenter' && occupiedBookNumbersV2_(snapshot, event, context.moduleId, participant.number).indexOf(selectedNumber) !== -1) {
       throw new Error('Этот номер уже выбран другим участником. Проверьте номер, полученный вами.');
     }
@@ -1846,7 +2200,7 @@ function setBookParticipantRole(adminToken, eventId, participantNumber, role, bo
     }
     const selectedRole = String(role || '');
     if (['presenter', 'listener'].indexOf(selectedRole) === -1) throw new Error('Выберите роль участника.');
-    const selectedNumber = selectedRole === 'presenter' ? normalizeBookNumberChoiceV2_(bookNumber) : '';
+    const selectedNumber = selectedRole === 'presenter' ? normalizeBookNumberChoiceV2_(bookNumber, event.bookCount) : '';
     if (selectedRole === 'presenter' && occupiedBookNumbersV2_(snapshot, event, context.moduleId, participant.number).indexOf(selectedNumber) !== -1) {
       throw new Error('Этот номер уже занят другим участником.');
     }
@@ -1879,7 +2233,7 @@ function submitBookCard(eventId, joinToken, participantToken, draft) {
     if (['reserved', 'submitted'].indexOf(existing.status) === -1) {
       throw new Error('Эта книга уже представляется или была представлена. Изменить визитку нельзя.');
     }
-    const prepared = normalizeBookCardDraftV2_(draft, context.slide.bookQuestions);
+    const prepared = normalizeBookCardDraftV2_(draft, context.slide.bookQuestions, event.bookCount);
     if (prepared.bookNumber !== existing.bookNumber) throw new Error('Проверьте номер, полученный вами.');
     const duplicate = snapshot.bookCards.some(function(row, index) {
       return index !== existingIndex && bookCardRowMatchesModuleV2_(row, event, context.moduleId) && Number(row[1]) === prepared.bookNumber;
@@ -2048,6 +2402,60 @@ function finishBookPresentation(adminToken, eventId) {
   });
 }
 
+function advanceBookPresentation(adminToken, eventId) {
+  requireAdminV2_(adminToken);
+  const db = ensureStoreV2_();
+  return withRuntimeLockV2_(function() {
+    const snapshot = getLiveRuntimeSnapshotV2_(db, eventId);
+    const eventRowIndex = snapshot.events.findIndex(function(row) { return String(row[0]) === String(eventId || ''); });
+    if (eventRowIndex < 0) throw new Error('Мероприятие не найдено.');
+    const event = parseEventRowV2_(snapshot.events[eventRowIndex]);
+    requireRunningEventV2_(event);
+    const context = requireBookFlowContextV2_(snapshot, event);
+    if (['revealed', 'reaction'].indexOf(event.bookPhase) === -1) {
+      throw new Error('Сначала раскройте книгу.');
+    }
+    const activeIndex = snapshot.bookCards.findIndex(function(row) {
+      return bookCardRowMatchesModuleV2_(row, event, context.moduleId) &&
+        Number(row[1]) === Number(event.activeBookNumber);
+    });
+    if (activeIndex < 0) throw new Error('Визитка представляемой книги не найдена.');
+    updateBookCardStatusV2_(db, snapshot, activeIndex, 'presented');
+
+    const remainingReady = snapshot.bookCards.filter(function(row) {
+      return bookCardRowMatchesModuleV2_(row, event, context.moduleId) &&
+        bookCardIsFilledV2_(row) && String(row[13] || '') !== 'presented';
+    });
+    const remainingFilling = snapshot.bookCards.filter(function(row) {
+      return bookCardRowMatchesModuleV2_(row, event, context.moduleId) &&
+        String(row[13] || '') === 'reserved';
+    });
+    const slides = listSlidesFromSnapshotV2_(snapshot, event.id);
+    const moduleIndex = slides.findIndex(function(slide) { return slide.id === context.moduleId; });
+    const nextSlide = moduleIndex >= 0 && moduleIndex + 1 < slides.length ? slides[moduleIndex + 1] : null;
+    const hasMoreBooks = remainingReady.length > 0 || remainingFilling.length > 0;
+    let changes;
+    if (!hasMoreBooks && context.embedded && nextSlide) {
+      changes = {
+        activeSlideId: nextSlide.id,
+        showResults: false,
+        answersOpen: acceptsAnswersV2_(nextSlide.type),
+        bookPhase: 'collecting', activeBookNumber: '', bookStep: 0,
+        bookReactionsVisible: false, updatedAt: new Date()
+      };
+    } else {
+      changes = {
+        bookPhase: 'collecting', activeBookNumber: '', bookStep: 0,
+        bookReactionsVisible: false, updatedAt: new Date()
+      };
+    }
+    setEventRuntimeV2_(db, event.id, changes, eventRowIndex + 2);
+    applyEventRuntimeToSnapshotV2_(snapshot, eventRowIndex, changes);
+    cacheLiveRuntimeSnapshotV2_(snapshot, event.id, true);
+    return buildConductStateV2_(db, event.id, snapshot);
+  });
+}
+
 function showBookSummary(adminToken, eventId) {
   requireAdminV2_(adminToken);
   const db = ensureStoreV2_();
@@ -2084,11 +2492,12 @@ function returnToBookCollection(adminToken, eventId) {
   });
 }
 
-function normalizeBookCardDraftV2_(draft, questions) {
+function normalizeBookCardDraftV2_(draft, questions, limit) {
   const value = draft || {};
+  const maximum = normalizeEventBookCountV2_(limit);
   const bookNumber = Math.floor(Number(value.bookNumber));
-  if (!bookNumber || bookNumber < 1 || bookNumber > V2_BOOK_MAX_NUMBER) {
-    throw new Error('Проверьте номер, полученный вами. Допустимы номера от 1 до ' + V2_BOOK_MAX_NUMBER + '.');
+  if (!bookNumber || bookNumber < 1 || bookNumber > maximum) {
+    throw new Error('Проверьте номер, полученный вами. Допустимы номера от 1 до ' + maximum + '.');
   }
   const ingredients = (Array.isArray(value.ingredients) ? value.ingredients : [])
     .map(function(item) { return cleanTextV2_(item).slice(0, 50); }).filter(Boolean);
@@ -2291,6 +2700,12 @@ function buildBookPresentationStateV2_(snapshot, event, preparedContext) {
   const step = steps.length ? steps[Math.min(event.bookStep, steps.length - 1)] : null;
   const reactionCounts = card ? bookReactionCountsV2_(snapshot, event, context.moduleId, card.bookNumber) : { want_read: 0, want_more: 0, already_read: 0, not_now: 0 };
   const participantCount = snapshot.participants.filter(function(row) { return row[0] === event.id; }).length;
+  const reactionResponseCount = Object.keys(reactionCounts).reduce(function(total, key) {
+    return total + Number(reactionCounts[key] || 0);
+  }, 0);
+  // Реагировать на раскрытую книгу могут все подключённые участники,
+  // кроме автора текущей визитки.
+  const reactionEligibleCount = Math.max(0, participantCount - (card ? 1 : 0));
   const slideIndex = slides.findIndex(function(slide) { return slide.id === moduleSlide.id; });
   const nextSlide = slideIndex >= 0 && slideIndex + 1 < slides.length ? slides[slideIndex + 1] : null;
   const ownAudio = Boolean(moduleSlide && moduleSlide.audioFileId);
@@ -2336,6 +2751,8 @@ function buildBookPresentationStateV2_(snapshot, event, preparedContext) {
       };
     }),
     reactionCounts: reactionCounts,
+    reactionResponseCount: reactionResponseCount,
+    reactionEligibleCount: reactionEligibleCount,
     bookReactionsVisible: event.bookReactionsVisible,
     bookSummary: event.bookPhase === 'summary' ? buildBookSummaryV2_(snapshot, event, context.moduleId) : null
   };
@@ -2358,11 +2775,40 @@ function buildBookParticipantPayloadV2_(snapshot, event, participant) {
     bookParticipationRole: ownCard ? (ownCard.status === 'listener' ? 'listener' : 'presenter') : '',
     bookCardEditable: Boolean(ownCard && ['reserved', 'submitted'].indexOf(ownCard.status) !== -1),
     occupiedBookNumbers: occupiedBookNumbersV2_(snapshot, event, context.moduleId, participant.number),
-    bookNumberLimit: V2_BOOK_MAX_NUMBER,
+    bookNumberLimit: event.bookCount,
     isActiveBookOwner: Boolean(activeCard && activeCard.participantId === participant.number),
     reaction: reactionRow ? String(reactionRow[3] || '') : '',
     reactionSubmitted: Boolean(reactionRow)
   };
+}
+
+function precedingBookModuleForSlideV2_(slides, event, slide) {
+  const candidates = (slides || []).filter(function(item) {
+    const isBookModule = item.type === 'book_card_module' || (event.mode === 'book_card' && item.type === 'title');
+    return isBookModule && Number(item.orderNo) < Number(slide.orderNo);
+  }).sort(function(left, right) { return Number(right.orderNo) - Number(left.orderNo); });
+  return candidates[0] || null;
+}
+
+function participantOwnBookNumberForSlideV2_(snapshot, event, slides, slide, participantNumber) {
+  if (!slide || !slide.useEventBookCount || !slide.excludeOwnBook) return '';
+  const moduleSlide = precedingBookModuleForSlideV2_(slides, event, slide);
+  if (!moduleSlide) return '';
+  const row = snapshot.bookCards.find(function(item) {
+    return bookCardRowMatchesModuleV2_(item, event, moduleSlide.id) && Number(item[2]) === Number(participantNumber);
+  });
+  if (!row || String(row[13] || '') === 'listener') return '';
+  const number = Number(row[1]);
+  return number >= 1 && number <= event.bookCount ? number : '';
+}
+
+function assertParticipantBookChoiceAllowedV2_(snapshot, event, slides, slide, participantNumber, answer) {
+  const ownBookNumber = participantOwnBookNumberForSlideV2_(snapshot, event, slides, slide, participantNumber);
+  if (ownBookNumber === '') return;
+  const selected = Array.isArray(answer) ? answer.map(String) : [String(answer || '')];
+  if (selected.indexOf(String(ownBookNumber)) !== -1) {
+    throw new Error('Свою книгу выбирать нельзя. Отметьте книгу другого участника.');
+  }
 }
 
 function prepareDisplayAudio(eventId, displayToken) {
@@ -2436,13 +2882,73 @@ function buildConductStateV2_(db, eventId, preparedSnapshot) {
   state.displayAudioReady = isDisplayAudioReadyV2_(eventId);
   state.audioPlaybackError = getDisplayAudioErrorV2_(eventId);
   const event = readEventFromSnapshotV2_(snapshot, eventId);
+  state.participantConnections = buildParticipantConnectionsV2_(snapshot, event);
+  state.duplicateParticipantCount = state.participantConnections.filter(function(item) {
+    return Boolean(item.duplicateOf);
+  }).length;
   const bookContext = bookFlowContextV2_(snapshot, event);
   if (bookContext) {
     state.bookParticipants = buildBookParticipantRolesV2_(snapshot, event, bookContext.moduleId);
     state.occupiedBookNumbers = occupiedBookNumbersV2_(snapshot, event, bookContext.moduleId, 0);
-    state.bookNumberLimit = V2_BOOK_MAX_NUMBER;
+    state.bookNumberLimit = event.bookCount;
   }
   return state;
+}
+
+function buildParticipantConnectionsV2_(snapshot, event) {
+  const responseCounts = {};
+  const bookCardCounts = {};
+  const reactionCounts = {};
+  snapshot.responses.forEach(function(row) {
+    if (String(row[0]) !== String(event.id)) return;
+    const number = Number(row[2]);
+    responseCounts[number] = Number(responseCounts[number] || 0) + 1;
+  });
+  snapshot.bookCards.forEach(function(row) {
+    if (String(row[0]) !== String(event.id)) return;
+    const number = Number(row[2]);
+    bookCardCounts[number] = Number(bookCardCounts[number] || 0) + 1;
+  });
+  snapshot.bookReactions.forEach(function(row) {
+    if (String(row[0]) !== String(event.id)) return;
+    const number = Number(row[2]);
+    reactionCounts[number] = Number(reactionCounts[number] || 0) + 1;
+  });
+  const deviceGroups = {};
+  snapshot.participants.forEach(function(row) {
+    if (String(row[0]) !== String(event.id)) return;
+    const key = String(row[5] || '');
+    if (!key) return;
+    if (!deviceGroups[key]) deviceGroups[key] = [];
+    deviceGroups[key].push(Number(row[1]));
+  });
+  Object.keys(deviceGroups).forEach(function(key) {
+    deviceGroups[key].sort(function(a, b) { return a - b; });
+  });
+  return snapshot.participants.filter(function(row) {
+    return String(row[0]) === String(event.id);
+  }).map(function(row) {
+    const number = Number(row[1]);
+    const deviceKey = String(row[5] || '');
+    const group = deviceKey ? (deviceGroups[deviceKey] || []) : [];
+    const duplicateOf = group.length > 1 && group[0] !== number ? group[0] : 0;
+    const responses = Number(responseCounts[number] || 0);
+    const bookCards = Number(bookCardCounts[number] || 0);
+    const reactions = Number(reactionCounts[number] || 0);
+    return {
+      participantNumber: number,
+      participantName: String(row[4] || ('Участник №' + number)),
+      joinedAt: row[3] || '',
+      lastSeenAt: row[7] || row[3] || '',
+      deviceLabel: String(row[6] || ''),
+      hasDeviceKey: Boolean(deviceKey),
+      duplicateOf: duplicateOf,
+      responseCount: responses,
+      bookCardCount: bookCards,
+      reactionCount: reactions,
+      activityCount: responses + bookCards + reactions
+    };
+  }).sort(function(a, b) { return a.participantNumber - b.participantNumber; });
 }
 
 function buildBookParticipantRolesV2_(snapshot, event, moduleId) {
@@ -2591,16 +3097,20 @@ function buildPresentationStateFromSnapshotV2_(snapshot, eventId, includeTextRes
     mainText: slide.mainText,
     commentText: slide.commentText,
     options: slide.options,
+    maxSelections: slide.maxSelections,
     optionExplanations: slide.optionExplanations,
     blitzMode: slide.blitzMode,
     correctAnswers: event.showResults && (isVisualBlitzSlideTypeV2_(slide.type) || (includeTextResponses && isQuizQuestionV2_(slide.type)))
       ? slide.correctAnswers : [],
     highlightPopular: slide.highlightPopular,
+    useEventBookCount: slide.useEventBookCount,
+    excludeOwnBook: slide.excludeOwnBook,
     titleColor: slide.titleColor,
     questionColor: slide.questionColor,
     answerColor: slide.answerColor,
     bookQuestions: slide.bookQuestions,
     hasPhoto: Boolean(slide.photoFileId),
+    softPhotoEdges: Boolean(slide.softPhotoEdges),
     hasBackground: Boolean(slide.backgroundFileId || effectiveEventBackgroundFileIdV2_(slides, slide)),
     hasAudio: supportsSlideAudioV2_(slide.type) && Boolean(slide.audioFileId),
     hasVideo: Boolean(slide.videoFileId),
@@ -2817,6 +3327,7 @@ function eventForAdminV2_(db, event) {
     answersOpen: event.answersOpen,
     quizResultView: event.quizResultView,
     mode: event.mode,
+    bookCount: event.bookCount,
     slideCount: slides.length,
     participantCount: participants.length,
     responseCount: event.mode === 'book_card' ? bookCards.length : responses.length + bookCards.length,
@@ -2840,12 +3351,16 @@ function slideForAdminV2_(slide) {
     optionExplanations: slide.optionExplanations,
     blitzMode: slide.blitzMode,
     correctAnswers: slide.correctAnswers,
+    maxSelections: slide.maxSelections,
     highlightPopular: slide.highlightPopular,
+    useEventBookCount: slide.useEventBookCount,
+    excludeOwnBook: slide.excludeOwnBook,
     titleColor: slide.titleColor,
     questionColor: slide.questionColor,
     answerColor: slide.answerColor,
     bookQuestions: slide.bookQuestions,
     hasPhoto: Boolean(slide.photoFileId),
+    softPhotoEdges: Boolean(slide.softPhotoEdges),
     hasBackground: Boolean(slide.backgroundFileId),
     hasAudio: supportsSlideAudioV2_(slide.type) && Boolean(slide.audioFileId),
     hasVideo: Boolean(slide.videoFileId),
@@ -2891,7 +3406,8 @@ function parseEventRowV2_(row) {
     bookPhase: normalizeBookPhaseV2_(row[17]),
     activeBookNumber: row[18] === '' ? '' : Number(row[18] || 0),
     bookStep: Math.max(0, Number(row[19] || 0)),
-    bookReactionsVisible: asBooleanV2_(row[20])
+    bookReactionsVisible: asBooleanV2_(row[20]),
+    bookCount: normalizeEventBookCountV2_(row[21])
   };
 }
 
@@ -2954,7 +3470,10 @@ function parseSlideRowV2_(row) {
         ? config.correctAnswers.map(cleanTextV2_).filter(Boolean)
         : config.correctAnswers.map(String).filter(function(answer) { return options.indexOf(answer) !== -1; }))
       : [],
+    maxSelections: normalizeStoredMaxSelectionsV2_(config.maxSelections, options.length, type),
     highlightPopular: choice && asBooleanV2_(config.highlightPopular),
+    useEventBookCount: ['single_choice', 'multiple_choice'].indexOf(type) !== -1 && asBooleanV2_(config.useEventBookCount),
+    excludeOwnBook: ['single_choice', 'multiple_choice'].indexOf(type) !== -1 && asBooleanV2_(config.useEventBookCount) && asBooleanV2_(config.excludeOwnBook),
     titleColor: normalizeColorV2_(config.titleColor, V2_DEFAULT_COLORS.title),
     questionColor: normalizeColorV2_(config.questionColor, V2_DEFAULT_COLORS.question),
     answerColor: normalizeColorV2_(config.answerColor, V2_DEFAULT_COLORS.answer),
@@ -2962,6 +3481,7 @@ function parseSlideRowV2_(row) {
       ? normalizeBookQuestionsV2_(config.bookQuestions)
       : [],
     photoFileId: type === 'title' ? '' : String(row[6] || ''),
+    softPhotoEdges: config.softPhotoEdges === undefined ? true : asBooleanV2_(config.softPhotoEdges),
     backgroundFileId: String(config.backgroundFileId || ''),
     audioFileId: supportsSlideAudioV2_(type) ? String(config.audioFileId || '') : '',
     videoFileId: type === 'interstitial' ? String(config.videoFileId || '') : '',
@@ -2976,12 +3496,13 @@ function newSlideDraftV2_(slides, eventMode) {
   return {
     id: '', type: eventMode === 'quiz' ? 'quiz_single' : 'single_choice', title: 'Новый вопрос',
     content: '', mainText: '', commentText: '', welcomeText: V2_DEFAULT_WELCOME_TEXT, audioMode: 'title', options: ['Вариант 1', 'Вариант 2'], highlightPopular: false,
+    useEventBookCount: false, excludeOwnBook: false, maxSelections: 0,
     correctAnswers: [], optionImageIds: [], optionExplanations: [], blitzMode: 'find_correct',
     bookQuestions: defaultBookQuestionsV2_(),
     titleColor: normalizeColorV2_(theme.titleColor, V2_DEFAULT_COLORS.title),
     questionColor: normalizeColorV2_(theme.questionColor, V2_DEFAULT_COLORS.question),
     answerColor: normalizeColorV2_(theme.answerColor, V2_DEFAULT_COLORS.answer),
-    hasPhoto: false, hasBackground: false, hasAudio: false, hasVideo: false, backgroundDisabled: false, applyBackgroundAll: false,
+    hasPhoto: false, hasBackground: false, hasAudio: false, hasVideo: false, softPhotoEdges: true, backgroundDisabled: false, applyBackgroundAll: false,
     positionAfterId: slides.filter(function(slide) { return slide.type !== 'quiz_results'; }).length
       ? slides.filter(function(slide) { return slide.type !== 'quiz_results'; }).slice(-1)[0].id : ''
   };
@@ -2995,12 +3516,20 @@ function normalizeEventDraftV2_(draft) {
   if (!title) throw new Error('Введите название мероприятия.');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(Date.parse(date + 'T00:00:00Z'))) throw new Error('Укажите дату мероприятия.');
   if (!description) throw new Error('Введите описание мероприятия.');
+  const requestedBookCount = Math.floor(Number(payload.bookCount));
+  if (requestedBookCount < 1 || requestedBookCount > V2_BOOK_MAX_NUMBER) {
+    throw new Error('Укажите количество книг от 1 до ' + V2_BOOK_MAX_NUMBER + '.');
+  }
   if (title.length > 160) throw new Error('Сократите название до 160 символов.');
   if (description.length > 2000) throw new Error('Сократите описание до 2000 символов.');
-  return { title: title, date: date, description: description, mode: normalizeEventModeV2_(payload.mode) };
+  return {
+    title: title, date: date, description: description,
+    mode: normalizeEventModeV2_(payload.mode),
+    bookCount: requestedBookCount
+  };
 }
 
-function normalizeSlideDraftV2_(draft, previous, responseRows) {
+function normalizeSlideDraftV2_(draft, previous, responseRows, event) {
   const payload = draft || {};
   const type = normalizeSlideTypeV2_(payload.type);
   const title = cleanTextV2_(payload.title);
@@ -3036,7 +3565,18 @@ function normalizeSlideDraftV2_(draft, previous, responseRows) {
       });
     }
   } else if (isChoiceSlideTypeV2_(type)) {
-    const options = normalizeOptionsV2_(payload.options, type);
+    const canBindBookCount = ['single_choice', 'multiple_choice'].indexOf(type) !== -1;
+    const useEventBookCount = canBindBookCount && Boolean(payload.useEventBookCount);
+    const excludeOwnBook = useEventBookCount && Boolean(payload.excludeOwnBook);
+    const options = useEventBookCount
+      ? bookNumberOptionsV2_(event && event.bookCount)
+      : normalizeOptionsV2_(payload.options, type);
+    if (previous && responseRows.length && Boolean(previous.useEventBookCount) !== useEventBookCount) {
+      throw new Error('Привязку к количеству книг можно менять только до получения ответов.');
+    }
+    if (previous && responseRows.length && Boolean(previous.excludeOwnBook) !== excludeOwnBook) {
+      throw new Error('Запрет выбора своей книги можно менять только до получения ответов. Сначала очистите результаты мероприятия.');
+    }
     if (previous) {
       const used = responseRows.reduce(function(all, row) {
         return all.concat(parseResponseAnswerV2_(row[3], previous.type));
@@ -3046,14 +3586,28 @@ function normalizeSlideDraftV2_(draft, previous, responseRows) {
       });
       if (removedUsed) throw new Error('Нельзя удалить или переименовать вариант, за который уже голосовали.');
     }
-    config = { options: options, highlightPopular: Boolean(payload.highlightPopular) };
+    config = {
+      options: options,
+      highlightPopular: Boolean(payload.highlightPopular),
+      useEventBookCount: useEventBookCount,
+      excludeOwnBook: excludeOwnBook,
+      maxSelections: normalizeMaxSelectionsV2_(payload.maxSelections, options.length, type)
+    };
     if (isQuizQuestionV2_(type)) {
       const requestedCorrect = Array.isArray(payload.correctAnswers) ? payload.correctAnswers.map(String) : [];
       const correctAnswers = options.filter(function(option) { return requestedCorrect.indexOf(option) !== -1; });
       if (type === 'quiz_single' && correctAnswers.length !== 1) throw new Error('Выберите один правильный ответ.');
       if (type === 'quiz_multiple' && !correctAnswers.length) throw new Error('Выберите хотя бы один правильный ответ.');
+      if (type === 'quiz_multiple' && config.maxSelections && config.maxSelections < correctAnswers.length) {
+        throw new Error('Лимит выбора не может быть меньше количества правильных ответов.');
+      }
       config.correctAnswers = correctAnswers;
       config.highlightPopular = false;
+    }
+    if (config.maxSelections && responseRows.some(function(row) {
+      return parseResponseAnswerV2_(row[3], previous ? previous.type : type).length > config.maxSelections;
+    })) {
+      throw new Error('Нельзя установить этот лимит: в сохранённых ответах выбрано больше вариантов.');
     }
   } else if (type === 'quiz_free_text') {
     config.correctAnswers = normalizeQuizTextCorrectAnswersV2_(payload.correctAnswers);
@@ -3076,6 +3630,9 @@ function normalizeSlideDraftV2_(draft, previous, responseRows) {
     if (Array.isArray(payload.bookQuestions)) config.bookQuestions = normalizeBookQuestionsV2_(payload.bookQuestions);
     else if (previous && Array.isArray(previous.bookQuestions)) config.bookQuestions = normalizeBookQuestionsV2_(previous.bookQuestions);
   }
+  if (type !== 'title' && type !== 'book_card_module' && type !== 'quiz_results' && !isImageChoiceSlideTypeV2_(type)) {
+    config.softPhotoEdges = payload.softPhotoEdges === undefined ? true : Boolean(payload.softPhotoEdges);
+  }
   if (type !== 'title') config.backgroundDisabled = Boolean(payload.backgroundDisabled);
   return { type: type, title: title, config: config };
 }
@@ -3083,6 +3640,23 @@ function normalizeSlideDraftV2_(draft, previous, responseRows) {
 function normalizeColorV2_(value, fallback) {
   const color = String(value || '').trim().toLowerCase();
   return /^#[0-9a-f]{6}$/.test(color) ? color : String(fallback || V2_DEFAULT_COLORS.title);
+}
+
+function normalizeStoredMaxSelectionsV2_(value, optionCount, type) {
+  if (type !== 'multiple_choice' && type !== 'quiz_multiple') return 0;
+  const limit = Math.floor(Number(value));
+  return limit >= 1 && limit <= Number(optionCount || 0) ? limit : 0;
+}
+
+function normalizeMaxSelectionsV2_(value, optionCount, type) {
+  if (type !== 'multiple_choice' && type !== 'quiz_multiple') return 0;
+  const raw = String(value === undefined || value === null ? '' : value).trim();
+  if (!raw || raw === '0') return 0;
+  const limit = Math.floor(Number(raw));
+  if (!Number.isFinite(limit) || limit < 1 || limit > Number(optionCount || 0)) {
+    throw new Error('Укажите лимит выбора от 1 до количества вариантов ответа.');
+  }
+  return limit;
 }
 
 function applySlideColorsToAllV2_(db, eventId, colors) {
@@ -3238,7 +3812,12 @@ function normalizeSubmittedAnswerV2_(answer, slide) {
   const requested = Array.isArray(answer) ? answer.map(String) : [];
   if (!requested.length) throw new Error('Выберите хотя бы один вариант ответа.');
   if (requested.some(function(option) { return slide.options.indexOf(option) === -1; })) throw new Error('Выберите варианты из списка.');
-  return JSON.stringify(slide.options.filter(function(option) { return requested.indexOf(option) !== -1; }));
+  const selected = slide.options.filter(function(option) { return requested.indexOf(option) !== -1; });
+  const maxSelections = normalizeStoredMaxSelectionsV2_(slide.maxSelections, slide.options.length, slide.type);
+  if (maxSelections && selected.length > maxSelections) {
+    throw new Error('Можно выбрать не больше ' + maxSelections + ' ' + (maxSelections === 1 ? 'варианта' : 'вариантов') + '.');
+  }
+  return JSON.stringify(selected);
 }
 
 function normalizeOptionsV2_(items, type) {
@@ -3651,6 +4230,9 @@ function participantPayloadFromSnapshotV2_(snapshot, event, number, token, name)
     return buildBookParticipantPayloadV2_(snapshot, event, { number: number, token: token, name: String(name || '') });
   }
   const state = buildPresentationStateFromSnapshotV2_(snapshot, event.id, false);
+  const slides = listSlidesFromSnapshotV2_(snapshot, event.id);
+  const activeSlide = slides.find(function(slide) { return slide.id === state.slideId; });
+  state.excludedBookNumber = participantOwnBookNumberForSlideV2_(snapshot, event, slides, activeSlide, number);
   const participant = { number: number, token: token, name: String(name || ('Участник №' + number)) };
   const response = findResponseFromSnapshotV2_(snapshot, event.id, number, state.slideId);
   return {
@@ -3855,7 +4437,7 @@ function ensureStoreV2_() {
       'Сохранённое пилотное мероприятие.', 'completed', V2_APP.adminToken,
       randomTokenV2_('kp-join'), V2_APP.legacyDisplayToken, V2_APP.legacySlideId,
       false, false, now, now, 'poll', 'all', false, 0,
-      'collecting', '', 0, false
+      'collecting', '', 0, false, V2_BOOK_MAX_NUMBER
     ]);
     slides.appendRow([
       V2_APP.legacyEventId, V2_APP.legacySlideId, 1, 'single_choice', V2_APP.legacyQuestion,
@@ -3910,7 +4492,8 @@ function migrateStoreV2_(db) {
         'collecting',
         '',
         0,
-        false
+        false,
+        V2_BOOK_MAX_NUMBER
       ]]);
     });
   } else {
@@ -3942,12 +4525,15 @@ function migrateStoreV2_(db) {
       if (copy[19] !== bookStep) { copy[19] = bookStep; changed = true; }
       const bookReactionsVisible = asBooleanV2_(copy[20]);
       if (copy[20] !== bookReactionsVisible) { copy[20] = bookReactionsVisible; changed = true; }
+      const bookCount = normalizeEventBookCountV2_(copy[21]);
+      if (copy[21] !== bookCount) { copy[21] = bookCount; changed = true; }
       const status = normalizeEventStatusV2_(copy[4]);
       if (copy[4] !== status) { copy[4] = status; changed = true; }
       if (changed) events.getRange(index + 2, 1, 1, V2_SHEETS.events.length).setValues([copy]);
     });
   }
   writeHeaderV2_(slides, V2_SHEETS.slides);
+  migrateBoundBookNumberSlidesV2_(events, slides);
   writeHeaderV2_(participants, V2_SHEETS.participants);
   writeHeaderV2_(responses, V2_SHEETS.responses);
   writeHeaderV2_(media, V2_SHEETS.media);

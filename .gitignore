@@ -1,0 +1,11 @@
+.clasp.json
+.clasprc.json
+.env
+.env.*
+node_modules/
+backups/
+sources/
+tmp/
+РЕЗУЛЬТАТ.txt
+*participant_qr*.png
+knizhnyi_pult_access_test_qr.png
