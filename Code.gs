@@ -860,6 +860,7 @@ const V2_SUPPORTED_SLIDE_TYPES = Object.freeze([
 const V2_DEFAULT_COLORS = Object.freeze({ title: '#372c21', question: '#372c21', answer: '#372c21' });
 const V2_DEFAULT_WELCOME_TEXT = 'Добро пожаловать!';
 const V2_RUNTIME_LOCK_TIMEOUT_MS = 1500;
+const V2_ANSWER_LOCK_TIMEOUT_MS = 4500;
 const V2_RUNTIME_BUSY_MESSAGE = 'Данные сейчас обновляются. Повторите действие.';
 const V2_LIVE_CACHE_TTL_SECONDS = 21600;
 const V2_LIVE_CACHE_PREFIX = 'kp-live-runtime-v1-';
@@ -871,14 +872,29 @@ const V2_RECONNECT_QR_PREFIX = 'KP_RECONNECT_QR_UNTIL_V2_';
 // every phone and on the public screen.
 const V2_LIVE_CACHE_CHUNK_LENGTH = 50000;
 
-function withRuntimeLockV2_(operation) {
+function withRuntimeLockV2_(operation, timeoutMs) {
   const lock = LockService.getScriptLock();
-  if (!lock.tryLock(V2_RUNTIME_LOCK_TIMEOUT_MS)) throw new Error(V2_RUNTIME_BUSY_MESSAGE);
+  const acquired = timeoutMs === undefined
+    ? lock.tryLock(V2_RUNTIME_LOCK_TIMEOUT_MS)
+    : lock.tryLock(timeoutMs);
+  if (!acquired) throw new Error(V2_RUNTIME_BUSY_MESSAGE);
   try {
     return operation();
   } finally {
     lock.releaseLock();
   }
+}
+
+// Polling can serve a current runtime snapshot without opening the spreadsheet.
+// The usual storage checks still run before the first sheet read.
+function lazyRuntimeStoreV2_() {
+  let spreadsheet;
+  return {
+    getSheetByName: function(name) {
+      if (!spreadsheet) spreadsheet = ensureStoreV2_();
+      return spreadsheet.getSheetByName(name);
+    }
+  };
 }
 
 function liveRuntimeCacheKeyV2_(eventId) {
@@ -1484,7 +1500,7 @@ function resetEventResults(adminToken, eventId) {
 
 function getConductState(adminToken, eventId, forceAuthoritative) {
   requireAdminV2_(adminToken);
-  const db = ensureStoreV2_();
+  const db = lazyRuntimeStoreV2_();
   const id = String(eventId || '');
   const snapshot = refreshLiveRuntimeSnapshotIfChangedV2_(db, id, getLiveRuntimeSnapshotV2_(db, id));
   const event = readEventFromSnapshotV2_(snapshot, id);
@@ -1508,7 +1524,7 @@ function getConductState(adminToken, eventId, forceAuthoritative) {
 // не затрагивая быстрый опрос телефонов и смарт-доски.
 function getBookAdminLiveState(adminToken, eventId, forceAuthoritative) {
   requireAdminV2_(adminToken);
-  const db = ensureStoreV2_();
+  const db = lazyRuntimeStoreV2_();
   const id = String(eventId || '');
   const snapshot = refreshLiveRuntimeSnapshotIfChangedV2_(db, id, getLiveRuntimeSnapshotV2_(db, id));
   const event = readEventFromSnapshotV2_(snapshot, id);
@@ -1747,7 +1763,7 @@ function joinParticipant(eventId, joinToken, existingToken, requestedName, parti
 }
 
 function getParticipantState(eventId, joinToken, participantToken) {
-  const db = ensureStoreV2_();
+  const db = lazyRuntimeStoreV2_();
   const snapshot = getLiveRuntimeSnapshotV2_(db, eventId);
   const event = readEventFromSnapshotV2_(snapshot, eventId);
   requireJoinV2_(event, joinToken);
@@ -1918,7 +1934,7 @@ function mergeParticipantConnections(adminToken, eventId, sourceParticipantNumbe
 
 function submitAnswer(eventId, joinToken, participantToken, answer, expectedSlideId) {
   const db = ensureStoreV2_();
-  return withRuntimeLockV2_(function() {
+  const saved = withRuntimeLockV2_(function() {
     const snapshot = getLiveRuntimeSnapshotV2_(db, eventId);
     const event = readEventFromSnapshotV2_(snapshot, eventId);
     requireJoinV2_(event, joinToken);
@@ -1946,14 +1962,17 @@ function submitAnswer(eventId, joinToken, participantToken, answer, expectedSlid
       snapshot.responses.push(responseRow);
       cacheLiveRuntimeSnapshotV2_(snapshot, event.id, true);
     }
-    return participantPayloadFromSnapshotV2_(
-      snapshot, event, participant.number, participant.token, participant.name
-    );
-  });
+    return { snapshot: snapshot, event: event, participant: participant };
+  }, V2_ANSWER_LOCK_TIMEOUT_MS);
+  // No shared storage is touched while preparing the response for the phone.
+  const participant = saved.participant;
+  return participantPayloadFromSnapshotV2_(
+    saved.snapshot, saved.event, participant.number, participant.token, participant.name
+  );
 }
 
 function getDisplayState(eventId, displayToken, audioPrepared) {
-  const db = ensureStoreV2_();
+  const db = lazyRuntimeStoreV2_();
   const snapshot = refreshLiveRuntimeSnapshotIfChangedV2_(db, eventId, getLiveRuntimeSnapshotV2_(db, eventId));
   const event = readEventFromSnapshotV2_(snapshot, eventId);
   requireDisplayV2_(event, displayToken);
@@ -2938,8 +2957,8 @@ function buildParticipantConnectionsV2_(snapshot, event) {
     return {
       participantNumber: number,
       participantName: String(row[4] || ('Участник №' + number)),
-      joinedAt: row[3] || '',
-      lastSeenAt: row[7] || row[3] || '',
+      joinedAt: bookCardClientDateV2_(row[3]),
+      lastSeenAt: bookCardClientDateV2_(row[7] || row[3]),
       deviceLabel: String(row[6] || ''),
       hasDeviceKey: Boolean(deviceKey),
       duplicateOf: duplicateOf,
