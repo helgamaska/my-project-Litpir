@@ -635,6 +635,7 @@
     .book-check-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 9px; }
     .book-check { display:flex; gap:9px; align-items:flex-start; padding:11px 12px; border:1px solid var(--line); border-radius:12px; background:#fff; }
     .book-check input { margin-top:3px; }
+    .book-check input:disabled:not(:checked) + span { opacity:.48; }
     .book-reaction-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
     .book-reaction-grid .btn { min-height:72px; white-space:normal; }
     .book-status-card { text-align:center; padding:28px 18px; }
@@ -1587,7 +1588,7 @@
         return `<div class="book-form-section">${heading}<div class="book-check-grid">
           ${BOOK_INGREDIENTS_V2.map(item => `<label class="book-check"><input type="checkbox" name="bookIngredientV2" value="${escapeHtml(item)}" ${helpers.known.indexOf(item) !== -1 ? 'checked' : ''}><span>${escapeHtml(item)}</span></label>`).join('')}
           <label class="book-check"><input id="bookIngredientOtherToggleV2" type="checkbox" ${helpers.custom ? 'checked' : ''}><span>Другое</span></label>
-        </div><p id="bookIngredientWarningV2" class="book-ingredient-warning-v2" role="status" hidden>Можно выбрать не больше трёх ингредиентов.</p><input id="bookIngredientOtherV2" maxlength="50" value="${escapeHtml(helpers.custom)}" placeholder="Напишите свой вариант" style="margin-top:10px" ${helpers.custom ? '' : 'hidden'}></div>`;
+        </div><p id="bookIngredientWarningV2" class="book-ingredient-warning-v2" role="status" hidden>Можно выбрать не больше трёх ингредиентов. Чтобы выбрать другой, снимите одну отметку.</p><input id="bookIngredientOtherV2" maxlength="50" value="${escapeHtml(helpers.custom)}" placeholder="Напишите свой вариант" style="margin-top:10px" ${helpers.custom ? '' : 'hidden'}></div>`;
       }
       if (question.kind === 'aftertaste') {
         return `<div class="book-form-section">${heading}<div class="book-check-grid">
@@ -1653,15 +1654,11 @@
     function bindBookCardFormV2(form) {
       const draftRestored = restoreBookCardDraftV2(form);
       form.querySelectorAll('[maxlength]').forEach(limitBookCardFieldV2);
-      const ingredients = Array.from(form.querySelectorAll('input[name="bookIngredientV2"], #bookIngredientOtherToggleV2'));
-      const tooManyIngredients = () => ingredients.filter(input => input.checked).length > 3;
-      ingredients.forEach(input => input.addEventListener('change', () => {
-        const exceeded = tooManyIngredients();
-        if (exceeded && input.checked) input.checked = false;
-        setBookIngredientWarningV2(exceeded);
+      form.querySelectorAll('input[name="bookIngredientV2"], #bookIngredientOtherToggleV2').forEach(input => input.addEventListener('change', () => {
+        updateBookIngredientSelectionV2(form);
         syncBookCardOtherFieldsV2();
       }));
-      setBookIngredientWarningV2(tooManyIngredients());
+      updateBookIngredientSelectionV2(form);
       form.querySelectorAll('input[name="bookAftertasteV2"]').forEach(input => input.addEventListener('change', syncBookCardOtherFieldsV2));
       syncBookCardOtherFieldsV2();
       const onEdit = event => {
@@ -1744,6 +1741,14 @@
       if (aftertasteField) aftertasteField.hidden = !(aftertasteToggle && aftertasteToggle.checked);
     }
 
+    function updateBookIngredientSelectionV2(form) {
+      const inputs = Array.from(form.querySelectorAll('input[name="bookIngredientV2"], #bookIngredientOtherToggleV2'));
+      const selected = inputs.filter(input => input.checked).length;
+      inputs.forEach(input => { input.disabled = selected >= 3 && !input.checked; });
+      setBookIngredientWarningV2(selected >= 3);
+      return selected;
+    }
+
     function setBookIngredientWarningV2(show, scroll = false) {
       const warning = document.getElementById('bookIngredientWarningV2');
       if (!warning) return;
@@ -1755,13 +1760,12 @@
       event.preventDefault();
       const form = event.currentTarget;
       form.querySelectorAll('[maxlength]').forEach(limitBookCardFieldV2);
+      if (updateBookIngredientSelectionV2(form) > 3) return setBookIngredientWarningV2(true, true);
       const ingredients = Array.from(form.querySelectorAll('input[name="bookIngredientV2"]:checked')).map(input => input.value);
       const otherToggle = document.getElementById('bookIngredientOtherToggleV2');
       const otherField = document.getElementById('bookIngredientOtherV2');
       const other = otherField ? otherField.value.trim() : '';
       if (otherToggle && otherToggle.checked && other) ingredients.push(other);
-      if (ingredients.length > 3) return setBookIngredientWarningV2(true, true);
-      setBookIngredientWarningV2(false);
       const aftertasteChoice = form.querySelector('input[name="bookAftertasteV2"]:checked');
       const aftertasteOtherField = document.getElementById('bookAftertasteOtherV2');
       const aftertaste = aftertasteChoice
@@ -1805,6 +1809,7 @@
         setText('bookParticipantMessageV2', 'Визитка сохранена. До начала её представления вы можете вернуться и изменить ответы.');
       } catch (error) {
         setFormDisabledV2(form, false);
+        updateBookIngredientSelectionV2(form);
         setText('bookParticipantMessageV2', error.message);
       } finally { resumePollingAfterActionV2(); }
     }
