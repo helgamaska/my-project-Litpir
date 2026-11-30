@@ -678,10 +678,11 @@
     .book-number-badge img { position:absolute; z-index:1; inset:auto 0 0; width:100%; height:auto; pointer-events:none; }
     .book-number-badge span { position:relative; z-index:2; display:block; margin-top:.14em; color:#8f233e; font-family:Georgia,"Times New Roman",serif; font-size:clamp(88px,10.5vw,158px); font-weight:900; line-height:.92; letter-spacing:-.08em; -webkit-text-stroke:clamp(1px,.16vw,3px) #d8b15f; paint-order:stroke fill; text-shadow:0 3px 0 #6f152b,0 7px 16px rgba(69,35,17,.28); }
     .book-number-badge span.multi-digit { font-size:clamp(72px,8.5vw,132px); letter-spacing:-.13em; transform:translateX(-.04em); }
-    .book-answer-pill { box-sizing:border-box; display:flex; align-items:center; justify-content:center; width:fit-content; min-width:min(320px,80vw); max-width:min(1100px,92vw); min-height:82px; margin:0 auto; padding:16px 34px; border:2px solid rgba(135,98,30,.12); border-radius:999px; background:linear-gradient(135deg,rgba(243,231,197,.96),rgba(255,248,230,.93)); box-shadow:0 10px 28px rgba(78,56,20,.09); color:var(--book-answer-color); font-family:Georgia,serif; font-weight:800; line-height:1.16; text-align:center; overflow-wrap:break-word; }
+    .book-answer-pill { box-sizing:border-box; display:flex; align-items:center; justify-content:center; width:fit-content; min-width:min(320px,80vw,100%); max-width:min(1100px,92vw,100%); min-height:82px; margin:0 auto; padding:16px 34px; border:2px solid rgba(135,98,30,.12); border-radius:999px; background:linear-gradient(135deg,rgba(243,231,197,.96),rgba(255,248,230,.93)); box-shadow:0 10px 28px rgba(78,56,20,.09); color:var(--book-answer-color); font-family:Georgia,serif; font-weight:800; line-height:1.16; text-align:center; }
+    .book-answer-pill > span, .book-ingredients > span, .book-metaphor > strong { min-width:0; max-width:100%; overflow-wrap:anywhere; }
     .book-answer-pill.short { font-size:clamp(28px,3.8vw,56px); }
-    .book-answer-pill.medium { max-width:min(1050px,92vw); border-radius:48px; font-size:clamp(24px,3.1vw,44px); }
-    .book-answer-pill.long { width:min(1100px,92vw); border-radius:34px; font-size:clamp(19px,2.35vw,33px); }
+    .book-answer-pill.medium { max-width:min(1050px,92vw,100%); border-radius:48px; font-size:clamp(24px,3.1vw,44px); }
+    .book-answer-pill.long { width:min(1100px,92vw,100%); border-radius:34px; font-size:clamp(19px,2.35vw,33px); }
     .book-ingredients { display:flex; flex-wrap:wrap; justify-content:center; gap:16px; }
     .book-ingredients span { padding:16px 22px; border-radius:999px; background:#f3e7c5; color:var(--book-answer-color); font-size:clamp(22px,3vw,42px); font-weight:800; box-shadow:0 8px 22px rgba(78,56,20,.08); }
     .book-metaphor-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
@@ -689,7 +690,7 @@
     .book-metaphors { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(12px,1.6vw,20px); width:min(1180px,96%); margin:0 auto; }
     .book-metaphor { display:grid; align-content:center; gap:7px; min-width:0; min-height:clamp(105px,14vh,155px); padding:clamp(14px,1.6vw,22px); border:2px solid rgba(135,98,30,.12); border-radius:30px; background:linear-gradient(135deg,rgba(243,231,197,.96),rgba(255,248,230,.93)); box-shadow:0 10px 28px rgba(78,56,20,.09); }
     .book-metaphor span { color:var(--book-question-color); font-size:clamp(15px,1.25vw,20px); font-weight:800; }
-    .book-metaphor strong { color:var(--book-answer-color); font-family:Georgia,serif; font-size:clamp(20px,2vw,32px); line-height:1.15; overflow-wrap:break-word; }
+    .book-metaphor strong { color:var(--book-answer-color); font-family:Georgia,serif; font-size:clamp(20px,2vw,32px); line-height:1.15; }
     .book-reveal { display:grid; gap:12px; text-align:center; padding:clamp(10px,2vw,30px); }
     .book-reveal .book-answer-pill { color:var(--book-answer-color); }
     .book-public-reactions { max-width:1000px; margin:0 auto; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
@@ -1632,8 +1633,17 @@
         </form>`;
     }
 
+    function limitBookCardFieldV2(field) {
+      if (!field.matches('input[maxlength], textarea[maxlength]')) return;
+      const limit = field.maxLength;
+      if (limit >= 0 && field.value.length > limit) {
+        field.value = field.value.slice(0, limit).replace(/[\uD800-\uDBFF]$/, '');
+      }
+    }
+
     function bindBookCardFormV2(form) {
       const draftRestored = restoreBookCardDraftV2(form);
+      form.querySelectorAll('[maxlength]').forEach(limitBookCardFieldV2);
       const ingredientOther = document.getElementById('bookIngredientOtherToggleV2');
       if (ingredientOther) ingredientOther.addEventListener('change', syncBookCardOtherFieldsV2);
       form.querySelectorAll('input[name="bookIngredientV2"]').forEach(input => input.addEventListener('change', event => {
@@ -1642,8 +1652,12 @@
       }));
       form.querySelectorAll('input[name="bookAftertasteV2"]').forEach(input => input.addEventListener('change', syncBookCardOtherFieldsV2));
       syncBookCardOtherFieldsV2();
-      form.addEventListener('input', () => scheduleBookCardDraftSaveV2(form));
-      form.addEventListener('change', () => scheduleBookCardDraftSaveV2(form));
+      const onEdit = event => {
+        if (event.isComposing) return;
+        limitBookCardFieldV2(event.target);
+        scheduleBookCardDraftSaveV2(form);
+      };
+      ['input', 'change', 'compositionend'].forEach(type => form.addEventListener(type, onEdit));
       form.addEventListener('submit', submitBookCardV2);
       if (draftRestored) setText('bookParticipantMessageV2', 'Восстановлен черновик визитки с этого телефона.');
     }
@@ -1721,6 +1735,7 @@
     async function submitBookCardV2(event) {
       event.preventDefault();
       const form = event.currentTarget;
+      form.querySelectorAll('[maxlength]').forEach(limitBookCardFieldV2);
       const ingredients = Array.from(form.querySelectorAll('input[name="bookIngredientV2"]:checked')).map(input => input.value);
       const otherToggle = document.getElementById('bookIngredientOtherToggleV2');
       const otherField = document.getElementById('bookIngredientOtherV2');
@@ -4135,7 +4150,7 @@
     function bookAnswerPillV2(value) {
       const text = String(value || '').trim();
       const density = text.length > 85 ? 'long' : (text.length > 35 ? 'medium' : 'short');
-      return `<div class="book-answer-pill ${density}">${escapeHtml(text || 'Ответ не указан')}</div>`;
+      return `<div class="book-answer-pill ${density}"><span>${escapeHtml(text || 'Ответ не указан')}</span></div>`;
     }
 
     function bookDisplayMarkupV2(state, board) {
