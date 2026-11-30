@@ -656,9 +656,16 @@
     .display .book-presentation-layout .book-answer-pill.long { padding:clamp(9px,1.15vh,12px) clamp(18px,1.9vw,26px); font-size:clamp(18px,2.05vw,30px); line-height:1.12; }
     .display .book-presentation-layout .book-ingredients { gap:clamp(8px,1.1vw,14px); }
     .display .book-presentation-layout .book-ingredients span { padding:clamp(10px,1.3vh,14px) clamp(15px,1.7vw,21px); font-size:clamp(19px,2.45vw,36px); }
-    .display .book-presentation-layout .book-metaphors { gap:clamp(8px,1.1vw,14px); }
-    .display .book-presentation-layout .book-metaphor { min-height:clamp(84px,10.5vh,120px); padding:clamp(10px,1.25vw,17px); border-radius:24px; }
-    .display .book-presentation-layout .book-metaphor strong { font-size:clamp(18px,1.75vw,27px); }
+    .display .book-presentation-layout .book-metaphor-slide { --book-metaphor-scale:1; max-height:none; overflow:visible; gap:calc(clamp(7px,1.05vh,14px) * var(--book-metaphor-scale)); }
+    .display .book-presentation-layout .book-metaphor-slide h1 { font-size:calc(clamp(27px,3.2vw,50px) * var(--book-metaphor-scale)); }
+    .display .book-presentation-layout .book-metaphor-slide .book-step-prompt { font-size:calc(clamp(17px,1.75vw,26px) * var(--book-metaphor-scale)); }
+    .display .book-metaphor-slide .book-number-badge { width:calc(clamp(105px,10.5vw,165px) * var(--book-metaphor-scale)); height:calc(clamp(94px,10.5vw,158px) * var(--book-metaphor-scale)); }
+    .display .book-metaphor-slide .book-number-badge span { font-size:calc(clamp(62px,6.9vw,104px) * var(--book-metaphor-scale)); }
+    .display .book-metaphor-slide .book-number-badge span.multi-digit { font-size:calc(clamp(52px,5.9vw,88px) * var(--book-metaphor-scale)); }
+    .display .book-presentation-layout .book-metaphors { gap:calc(clamp(8px,1.1vw,14px) * var(--book-metaphor-scale)); }
+    .display .book-presentation-layout .book-metaphor { min-height:calc(clamp(84px,10.5vh,120px) * var(--book-metaphor-scale)); padding:calc(clamp(10px,1.25vw,17px) * var(--book-metaphor-scale)); gap:calc(7px * var(--book-metaphor-scale)); border-radius:24px; }
+    .display .book-presentation-layout .book-metaphor > span { font-size:calc(clamp(15px,1.25vw,20px) * var(--book-metaphor-scale)); }
+    .display .book-presentation-layout .book-metaphor > strong { font-size:calc(clamp(18px,1.75vw,27px) * var(--book-metaphor-scale)); }
     .display .book-presentation-layout .display-question-metrics { grid-column:1 / -1; grid-row:2; justify-self:center; width:min(500px,100%); margin:0; gap:clamp(8px,1vw,12px); }
     .display .book-presentation-layout .display-question-metrics .metric { padding:clamp(7px,.85vh,10px) clamp(10px,1.2vw,15px); }
     .display .book-presentation-layout .display-question-metrics .metric .muted { font-size:clamp(13px,1.05vw,16px); line-height:1.08; }
@@ -679,7 +686,7 @@
     .book-number-badge span { position:relative; z-index:2; display:block; margin-top:.14em; color:#8f233e; font-family:Georgia,"Times New Roman",serif; font-size:clamp(88px,10.5vw,158px); font-weight:900; line-height:.92; letter-spacing:-.08em; -webkit-text-stroke:clamp(1px,.16vw,3px) #d8b15f; paint-order:stroke fill; text-shadow:0 3px 0 #6f152b,0 7px 16px rgba(69,35,17,.28); }
     .book-number-badge span.multi-digit { font-size:clamp(72px,8.5vw,132px); letter-spacing:-.13em; transform:translateX(-.04em); }
     .book-answer-pill { box-sizing:border-box; display:flex; align-items:center; justify-content:center; width:fit-content; min-width:min(320px,80vw,100%); max-width:min(1100px,92vw,100%); min-height:82px; margin:0 auto; padding:16px 34px; border:2px solid rgba(135,98,30,.12); border-radius:999px; background:linear-gradient(135deg,rgba(243,231,197,.96),rgba(255,248,230,.93)); box-shadow:0 10px 28px rgba(78,56,20,.09); color:var(--book-answer-color); font-family:Georgia,serif; font-weight:800; line-height:1.16; text-align:center; }
-    .book-answer-pill > span, .book-ingredients > span, .book-metaphor > strong { min-width:0; max-width:100%; overflow-wrap:anywhere; }
+    .book-answer-pill > span, .book-ingredients > span { min-width:0; max-width:100%; overflow-wrap:anywhere; }
     .book-answer-pill.short { font-size:clamp(28px,3.8vw,56px); }
     .book-answer-pill.medium { max-width:min(1050px,92vw,100%); border-radius:48px; font-size:clamp(24px,3.1vw,44px); }
     .book-answer-pill.long { width:min(1100px,92vw,100%); border-radius:34px; font-size:clamp(19px,2.35vw,33px); }
@@ -688,7 +695,8 @@
     .book-metaphor-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
     .book-metaphor-form-grid .wide { grid-column:1 / -1; }
     .book-metaphors { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(12px,1.6vw,20px); width:min(1180px,96%); margin:0 auto; }
-    .book-metaphor { display:grid; align-content:center; gap:7px; min-width:0; min-height:clamp(105px,14vh,155px); padding:clamp(14px,1.6vw,22px); border:2px solid rgba(135,98,30,.12); border-radius:30px; background:linear-gradient(135deg,rgba(243,231,197,.96),rgba(255,248,230,.93)); box-shadow:0 10px 28px rgba(78,56,20,.09); }
+    .book-metaphor { display:grid; grid-template-columns:minmax(0,1fr); align-content:center; gap:7px; min-width:0; min-height:clamp(105px,14vh,155px); padding:clamp(14px,1.6vw,22px); border:2px solid rgba(135,98,30,.12); border-radius:30px; background:linear-gradient(135deg,rgba(243,231,197,.96),rgba(255,248,230,.93)); box-shadow:0 10px 28px rgba(78,56,20,.09); }
+    .book-metaphor > span, .book-metaphor > strong { min-width:0; max-width:100%; word-wrap:break-word; word-break:break-word; overflow-wrap:anywhere; }
     .book-metaphor span { color:var(--book-question-color); font-size:clamp(15px,1.25vw,20px); font-weight:800; }
     .book-metaphor strong { color:var(--book-answer-color); font-family:Georgia,serif; font-size:clamp(20px,2vw,32px); line-height:1.15; }
     .book-reveal { display:grid; gap:12px; text-align:center; padding:clamp(10px,2vw,30px); }
@@ -4172,11 +4180,12 @@
           ${[['want_read','❤️ Хочу прочитать'],['want_more','🤔 Хочу узнать больше'],['already_read','📚 Уже читал(а) — хочу обсудить'],['not_now','🙂 Сейчас не моя книга']].map(item => `<div class="book-public-reaction"><span>${item[1]}</span>${state.bookReactionsVisible ? `<strong>${Number(counts[item[0]] || 0)}</strong>` : ''}</div>`).join('')}</div></div>`;
       }
       const step = state.bookStepData || {};
-      return `<div class="book-public"${palette}>${bookNumberBadgeV2(state.activeBookNumber)}<h1>${escapeHtml(step.heading || 'Книжная визитка')}</h1>
+      const hasMetaphors = Array.isArray(step.fields);
+      return `<div class="book-public${hasMetaphors ? ' book-metaphor-slide' : ''}"${palette}>${bookNumberBadgeV2(state.activeBookNumber)}<h1>${escapeHtml(step.heading || 'Книжная визитка')}</h1>
         ${step.prompt ? `<p class="book-step-prompt">${escapeHtml(step.prompt)}</p>` : ''}
         ${Array.isArray(step.items)
           ? `<div class="book-ingredients">${step.items.map(item => `<span>${escapeHtml(item)}</span>`).join('')}</div>`
-          : (Array.isArray(step.fields)
+          : (hasMetaphors
             ? `<div class="book-metaphors">${step.fields.map(item => `<div class="book-metaphor"><span>${escapeHtml(item.label)}</span><strong>${escapeHtml(item.text)}</strong></div>`).join('')}</div>`
             : bookAnswerPillV2(step.text))}</div>`;
     }
@@ -4816,6 +4825,7 @@
         </div>
         <audio id="displayAudioV2" preload="auto" hidden></audio>`, 'display');
       displayRenderedSlideId = null;
+      window.addEventListener('resize', scheduleDisplayFitV2);
       try { displayAudioPreparedV2 = sessionStorage.getItem(`kpDisplayAudioPreparedV2:${CONFIG.eventId}`) === '1'; }
       catch (_) { displayAudioPreparedV2 = false; }
       const audioSetup = document.getElementById('displayAudioSetupV2');
@@ -5149,15 +5159,40 @@
 
     function fitDisplayStageV2() {
       const stage = document.getElementById('displayStageV2');
-      if (!stage || !stage.classList.contains('adaptive-display-stage') || !stage.clientHeight) return;
+      if (!stage || !stage.clientHeight) return;
+      if (stage.classList.contains('book-presentation-stage')) {
+        fitBookMetaphorSlideV2(document.getElementById('displayContent'));
+        return;
+      }
+      if (!stage.classList.contains('adaptive-display-stage')) return;
       stage.classList.remove('content-tight', 'content-very-tight');
       if (stage.scrollHeight > stage.clientHeight + 2) stage.classList.add('content-tight');
       if (stage.scrollHeight > stage.clientHeight + 2) stage.classList.add('content-very-tight');
     }
 
+    function fitBookMetaphorSlideV2(content) {
+      if (!content || !content.clientHeight) return;
+      const slide = content.querySelector('.book-metaphor-slide');
+      if (!slide) return;
+      const available = content.clientHeight - 2;
+      const scaleProperty = '--book-metaphor-scale';
+      slide.style.removeProperty(scaleProperty);
+      if (slide.offsetHeight <= available) return;
+      let fits = 0.25;
+      let tooTall = 1;
+      for (let step = 0; step < 7; step += 1) {
+        const scale = (fits + tooTall) / 2;
+        slide.style.setProperty(scaleProperty, scale);
+        if (slide.offsetHeight <= available) fits = scale;
+        else tooTall = scale;
+      }
+      slide.style.setProperty(scaleProperty, fits);
+    }
+
     function scheduleDisplayFitV2() {
       requestAnimationFrame(() => requestAnimationFrame(fitDisplayStageV2));
     }
+
 
     function interstitialMarkupV2(state, photo, video, previewMode) {
       const fields = [state.title, state.mainText, state.commentText].filter(value => String(value || '').trim()).length;
