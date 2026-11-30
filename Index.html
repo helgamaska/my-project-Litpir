@@ -637,6 +637,7 @@
     .book-reaction-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
     .book-reaction-grid .btn { min-height:72px; white-space:normal; }
     .book-status-card { text-align:center; padding:28px 18px; }
+    .book-participant-number-v2 { position:sticky; top:0; z-index:2; padding:8px 0; margin-bottom:12px; background:var(--paper); }
     .book-public { --book-question-color:var(--brown); --book-answer-color:#6e4b12; text-align:center; display:grid; gap:clamp(12px,2vh,20px); align-content:center; min-height:300px; }
     .book-public h1 { margin:0; font-family:Georgia,serif; font-size:clamp(28px,3.6vw,56px); line-height:1.08; color:var(--book-question-color); text-wrap:balance; }
     .display #displayStageV2.book-presentation-stage { height:100%; min-height:0; overflow:hidden; padding:clamp(12px,1.8vh,22px) clamp(14px,2.2vw,30px); }
@@ -1455,7 +1456,7 @@
       const card = data.bookCard || null;
       const role = data.bookParticipationRole || '';
       const occupied = data.occupiedBookNumbers || [];
-      const key = [current.bookViewKey || '', card ? `${card.bookNumber}-${card.status}-${String(card.updatedAt || '')}` : 'new', role, occupied.join(','), bookRoleDraftStepV2, bookRoleDraftNumberV2, data.reaction || ''].join('|');
+      const key = [current.bookViewKey || '', participantNumber, Boolean(data.isActiveBookOwner), card ? `${card.bookNumber}-${card.status}-${String(card.updatedAt || '')}` : 'new', role, occupied.join(','), bookRoleDraftStepV2, bookRoleDraftNumberV2, data.reaction || ''].join('|');
       if (bookParticipantViewKeyV2 === key && document.querySelector('.book-card-form, .book-role-grid, .book-status-card')) return;
       bookParticipantViewKeyV2 = key;
       const phase = current.bookPhase;
@@ -1483,11 +1484,12 @@
         body = '<div class="book-status-card"><h1>Общий итог встречи</h1><p class="muted">Посмотрите на общий экран.</p></div>';
       } else {
         const ownerText = data.isActiveBookOwner
-          ? (card && card.presentationMode === 'self' ? 'Сейчас вы можете представить свою книгу.' : 'Сейчас представляется ваша книга.')
+          ? (phase === 'presenting' && card && card.presentationMode === 'self' ? 'Ваша очередь представить книгу!' : 'Сейчас представляется ваша книга.')
           : 'Смотрите на общий экран и попробуйте угадать книгу.';
         body = `<div class="book-status-card"><div class="eyebrow">Книга №${Number(current.activeBookNumber || 0)}</div><h1>${escapeHtml(ownerText)}</h1><p class="muted">Название и автор откроются только в финале представления.</p></div>`;
       }
       pageShellV2(`${topV2('Книжная визитка', current.eventTitle || 'Книжный пульт')}
+        ${Number(participantNumber) > 0 ? `<div class="book-participant-number-v2" id="bookParticipantNumberV2"><span class="status">Ваш номер участника — ${Number(participantNumber)}</span></div>` : ''}
         <section class="card">${body}<div id="bookParticipantMessageV2" class="message"></div></section>`);
       const form = document.getElementById('bookCardFormV2');
       if (form) bindBookCardFormV2(form, card);
@@ -3903,6 +3905,8 @@
       const content = document.getElementById('bookConductContentV2');
       const cards = state.bookCards || [];
       const people = state.bookParticipants || [];
+      const participantsByBook = new Map(people.filter(person => person.role === 'presenter' && Number(person.bookNumber) > 0)
+        .map(person => [Number(person.bookNumber), person.participantNumber]));
       const conductQrPanel = document.getElementById('conductQrPanelV2');
       if (conductQrPanel) {
         conductQrPanel.hidden = state.bookPhase !== 'collecting';
@@ -3917,14 +3921,17 @@
         if (!activeRoleSelect) {
           content.innerHTML = `<h2>Визитки участников</h2><p class="muted">Полностью заполнено: ${cards.length}. Выберите любую готовую книгу.</p>
             <div class="conduct-meta"><span class="status">Представляют: ${presenters}</span><span class="status">Слушатели: ${listeners}</span><span class="status${undecided ? ' closed' : ''}">Не выбрали роль: ${undecided}</span></div>
-            <div class="simple-list">${cards.length ? cards.map(card => `<article class="slide-row"><div class="slide-main"><h3>Книга №${Number(card.bookNumber)}</h3><p class="muted">${bookCardStatusLabelV2(card.status)}</p><p>${bookPresenterLabelV2(card)}</p></div><div class="row-actions">${card.status === 'submitted' ? `<button class="btn" type="button" data-present-book="${Number(card.bookNumber)}">Представить книгу</button>` : ''}</div></article>`).join('') : '<div class="empty-state">Пока ни одна визитка не отправлена.</div>'}</div>
+            <div class="simple-list">${cards.length ? cards.map(card => `<article class="slide-row"><div class="slide-main"><h3>${bookPresenterHeadingV2(card.bookNumber, participantsByBook.get(Number(card.bookNumber)))}</h3><p class="muted">${bookCardStatusLabelV2(card.status)}</p><p>${bookPresenterLabelV2(card)}</p></div><div class="row-actions">${card.status === 'submitted' ? `<button class="btn" type="button" data-present-book="${Number(card.bookNumber)}">Представить книгу</button>` : ''}</div></article>`).join('') : '<div class="empty-state">Пока ни одна визитка не отправлена.</div>'}</div>
             <section class="book-role-section"><h2>Роли и номера участников</h2><p class="muted">До отправки визитки ведущий может изменить роль или выданный номер.</p><div class="book-role-admin-grid">${people.length ? people.map(person => bookAdminRoleControlV2(person, state)).join('') : '<div class="empty-state">Участники ещё не подключились.</div>'}</div></section>`;
           content.querySelectorAll('[data-present-book]').forEach(button => button.addEventListener('click', () => runBookAdminActionV2('startBookPresentation', Number(button.dataset.presentBook))));
           bindBookRoleDraftControlsV2(content);
         }
       } else {
         bookRoleDraftsV2.clear();
-        content.innerHTML = bookDisplayMarkupV2(state, false);
+        const activeBook = Number(state.activeBookNumber || 0);
+        const presenterHeading = phase !== 'summary' && activeBook > 0
+          ? `<p class="status" id="bookCurrentPresenterV2">${bookPresenterHeadingV2(activeBook, participantsByBook.get(activeBook))}</p>` : '';
+        content.innerHTML = presenterHeading + bookDisplayMarkupV2(state, false);
       }
       const steps = Number(state.bookStepCount || 0);
       const previous = document.getElementById('bookPreviousV2');
@@ -4058,7 +4065,13 @@
       const name = String(card.participantName || '').trim();
       return name
         ? `Представляет участник: ${escapeHtml(name)}`
-        : `Представляет участник книги №${Number(card.bookNumber)}`;
+        : 'Представляет сам участник';
+    }
+
+    function bookPresenterHeadingV2(bookNumber, ownerNumber) {
+      return Number(ownerNumber) > 0
+        ? `Участник №${Number(ownerNumber)} · книга №${Number(bookNumber)}`
+        : `Книга №${Number(bookNumber)}`;
     }
 
     async function runBookAdminActionV2(name, extra) {
