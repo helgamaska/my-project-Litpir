@@ -619,6 +619,7 @@
     .book-role-draft-note { min-height:15px; margin-top:3px; color:var(--berry); font-size:12px; font-weight:800; }
     .book-form-section { padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: rgba(255,255,255,.66); }
     .book-form-section h3 { margin: 0 0 12px; color: var(--brown); }
+    .book-ingredient-warning-v2 { margin:10px 0 0; color:var(--berry); font-weight:700; scroll-margin-top:72px; }
     .book-question-editor { display:grid; gap:12px; margin-top:14px; }
     .book-question-editor-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px 14px; padding:14px; border:1px solid var(--line); border-radius:15px; background:#fffdf9; }
     .book-question-editor-row.disabled { opacity:.58; }
@@ -1586,7 +1587,7 @@
         return `<div class="book-form-section">${heading}<div class="book-check-grid">
           ${BOOK_INGREDIENTS_V2.map(item => `<label class="book-check"><input type="checkbox" name="bookIngredientV2" value="${escapeHtml(item)}" ${helpers.known.indexOf(item) !== -1 ? 'checked' : ''}><span>${escapeHtml(item)}</span></label>`).join('')}
           <label class="book-check"><input id="bookIngredientOtherToggleV2" type="checkbox" ${helpers.custom ? 'checked' : ''}><span>Другое</span></label>
-        </div><input id="bookIngredientOtherV2" maxlength="50" value="${escapeHtml(helpers.custom)}" placeholder="Напишите свой вариант" style="margin-top:10px" ${helpers.custom ? '' : 'hidden'}></div>`;
+        </div><p id="bookIngredientWarningV2" class="book-ingredient-warning-v2" role="status" hidden>Можно выбрать не больше трёх ингредиентов.</p><input id="bookIngredientOtherV2" maxlength="50" value="${escapeHtml(helpers.custom)}" placeholder="Напишите свой вариант" style="margin-top:10px" ${helpers.custom ? '' : 'hidden'}></div>`;
       }
       if (question.kind === 'aftertaste') {
         return `<div class="book-form-section">${heading}<div class="book-check-grid">
@@ -1652,12 +1653,15 @@
     function bindBookCardFormV2(form) {
       const draftRestored = restoreBookCardDraftV2(form);
       form.querySelectorAll('[maxlength]').forEach(limitBookCardFieldV2);
-      const ingredientOther = document.getElementById('bookIngredientOtherToggleV2');
-      if (ingredientOther) ingredientOther.addEventListener('change', syncBookCardOtherFieldsV2);
-      form.querySelectorAll('input[name="bookIngredientV2"]').forEach(input => input.addEventListener('change', event => {
-        const selected = form.querySelectorAll('input[name="bookIngredientV2"]:checked').length + (ingredientOther && ingredientOther.checked ? 1 : 0);
-        if (selected > 3) { event.currentTarget.checked = false; setText('bookParticipantMessageV2', 'Можно выбрать не больше трёх ингредиентов.'); }
+      const ingredients = Array.from(form.querySelectorAll('input[name="bookIngredientV2"], #bookIngredientOtherToggleV2'));
+      const tooManyIngredients = () => ingredients.filter(input => input.checked).length > 3;
+      ingredients.forEach(input => input.addEventListener('change', () => {
+        const exceeded = tooManyIngredients();
+        if (exceeded && input.checked) input.checked = false;
+        setBookIngredientWarningV2(exceeded);
+        syncBookCardOtherFieldsV2();
       }));
+      setBookIngredientWarningV2(tooManyIngredients());
       form.querySelectorAll('input[name="bookAftertasteV2"]').forEach(input => input.addEventListener('change', syncBookCardOtherFieldsV2));
       syncBookCardOtherFieldsV2();
       const onEdit = event => {
@@ -1740,6 +1744,13 @@
       if (aftertasteField) aftertasteField.hidden = !(aftertasteToggle && aftertasteToggle.checked);
     }
 
+    function setBookIngredientWarningV2(show, scroll = false) {
+      const warning = document.getElementById('bookIngredientWarningV2');
+      if (!warning) return;
+      warning.hidden = !show;
+      if (show && scroll) warning.scrollIntoView({ block: 'center' });
+    }
+
     async function submitBookCardV2(event) {
       event.preventDefault();
       const form = event.currentTarget;
@@ -1749,7 +1760,8 @@
       const otherField = document.getElementById('bookIngredientOtherV2');
       const other = otherField ? otherField.value.trim() : '';
       if (otherToggle && otherToggle.checked && other) ingredients.push(other);
-      if (ingredients.length > 3) return setText('bookParticipantMessageV2', 'Можно выбрать не больше трёх ингредиентов.');
+      if (ingredients.length > 3) return setBookIngredientWarningV2(true, true);
+      setBookIngredientWarningV2(false);
       const aftertasteChoice = form.querySelector('input[name="bookAftertasteV2"]:checked');
       const aftertasteOtherField = document.getElementById('bookAftertasteOtherV2');
       const aftertaste = aftertasteChoice
