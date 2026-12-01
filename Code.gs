@@ -831,7 +831,7 @@ const V2_SHEETS = Object.freeze({
     'show_results', 'answers_open', 'created_at', 'updated_at', 'event_mode',
     'quiz_result_view', 'music_enabled', 'music_revision',
     'book_phase', 'active_book_number', 'book_step', 'book_reactions_visible',
-    'book_count'
+    'book_count', 'book_module_progress'
   ],
   slides: ['event_id', 'slide_id', 'order_no', 'type', 'title', 'content/config', 'image_file_id'],
   participants: [
@@ -850,7 +850,7 @@ const V2_SHEETS = Object.freeze({
   bookReactions: ['event_id', 'book_number', 'participant_id', 'reaction', 'submitted_at', 'module_slide_id']
 });
 
-const V2_SCHEMA_VERSION = '16-participant-device-dedup';
+const V2_SCHEMA_VERSION = '17-book-module-progress';
 const V2_SCHEMA_VERSION_PROPERTY = 'KP_SCHEMA_VERSION';
 const V2_SUPPORTED_SLIDE_TYPES = Object.freeze([
   'title', 'interstitial', 'single_choice', 'multiple_choice', 'free_text', 'image_choice',
@@ -1127,7 +1127,7 @@ function createEvent(adminToken, draft) {
       eventId, payload.title, payload.date, payload.description, 'draft',
       V2_APP.adminToken, randomTokenV2_('kp-join'), randomTokenV2_('kp-display'), '',
       false, false, now, now, payload.mode, 'all', false, 0,
-      'collecting', '', 0, false, payload.bookCount
+      'collecting', '', 0, false, payload.bookCount, ''
     ]);
     const titleSlideId = 'slide-' + compactUuidV2_();
     db.getSheetByName('Slides').appendRow([
@@ -1422,7 +1422,7 @@ function startEvent(adminToken, eventId) {
       showResults: false, answersOpen: true, quizResultView: 'all',
       musicEnabled: false, musicRevision: Number(event.musicRevision || 0) + 1,
       bookPhase: 'collecting', activeBookNumber: '', bookStep: 0,
-      bookReactionsVisible: false,
+      bookReactionsVisible: false, bookModuleProgress: '',
       updatedAt: new Date()
     });
     removeLiveRuntimeSnapshotV2_(event.id);
@@ -1483,6 +1483,7 @@ function resetEventResults(adminToken, eventId) {
       activeBookNumber: '',
       bookStep: 0,
       bookReactionsVisible: false,
+      bookModuleProgress: '',
       updatedAt: new Date()
     });
     removeLiveRuntimeSnapshotV2_(event.id);
@@ -1530,8 +1531,7 @@ function getBookAdminLiveState(adminToken, eventId, forceAuthoritative) {
   const event = readEventFromSnapshotV2_(snapshot, id);
   if (event.adminToken !== V2_APP.adminToken) throw new Error('Нет доступа к мероприятию.');
   requireRunningEventV2_(event);
-  requireBookFlowContextV2_(snapshot, event);
-  const current = forceAuthoritative
+  const current = forceAuthoritative && bookFlowContextV2_(snapshot, event)
     ? refreshLiveAudienceSnapshotV2_(db, id, snapshot, true, false)
     : snapshot;
   return { state: buildConductStateV2_(db, event.id, current), links: buildLinksV2_(event) };
@@ -1558,17 +1558,38 @@ function activateSlide(adminToken, eventId, slideId) {
     if (currentSlide && currentSlide.id === slide.id) {
       return buildConductStateV2_(db, event.id, snapshot);
     }
-    const changes = {
+    const changes = Object.assign({
       activeSlideId: slide.id, showResults: false,
       answersOpen: acceptsAnswersV2_(slide.type) && (!currentSlide || slide.orderNo > currentSlide.orderNo),
-      bookPhase: 'collecting', activeBookNumber: '', bookStep: 0, bookReactionsVisible: false,
       updatedAt: new Date()
-    };
+    }, bookModuleNavigationStateV2_(event, currentSlide, slide));
     setEventRuntimeV2_(db, event.id, changes, eventRowIndex + 2);
     applyEventRuntimeToSnapshotV2_(snapshot, eventRowIndex, changes);
     cacheLiveRuntimeSnapshotV2_(snapshot, event.id, true);
     return buildConductStateV2_(db, event.id, snapshot);
   });
+}
+
+function bookModuleNavigationStateV2_(event, fromSlide, toSlide) {
+  const initial = { bookPhase: 'collecting', activeBookNumber: '', bookStep: 0, bookReactionsVisible: false };
+  const leaving = fromSlide && fromSlide.type === 'book_card_module' && event.bookPhase !== 'collecting';
+  const entering = toSlide.type === 'book_card_module';
+  if (!leaving && !entering) return initial;
+
+  let saved = {};
+  if (event.bookModuleProgress) {
+    try { saved = JSON.parse(event.bookModuleProgress) || {}; } catch (_) {}
+  }
+  if (leaving) {
+    saved[fromSlide.id] = {
+      bookPhase: event.bookPhase, activeBookNumber: event.activeBookNumber,
+      bookStep: event.bookStep, bookReactionsVisible: event.bookReactionsVisible
+    };
+  }
+  const resume = entering ? saved[toSlide.id] : null;
+  if (resume) delete saved[toSlide.id];
+  if (!leaving && !resume) return initial;
+  return Object.assign(initial, resume, { bookModuleProgress: Object.keys(saved).length ? JSON.stringify(saved) : '' });
 }
 
 function applyEventRuntimeToSnapshotV2_(snapshot, eventRowIndex, changes) {
@@ -1586,6 +1607,7 @@ function applyEventRuntimeToSnapshotV2_(snapshot, eventRowIndex, changes) {
   if (Object.prototype.hasOwnProperty.call(changes, 'activeBookNumber')) row[18] = changes.activeBookNumber === '' ? '' : Number(changes.activeBookNumber || 0);
   if (Object.prototype.hasOwnProperty.call(changes, 'bookStep')) row[19] = Math.max(0, Number(changes.bookStep || 0));
   if (Object.prototype.hasOwnProperty.call(changes, 'bookReactionsVisible')) row[20] = Boolean(changes.bookReactionsVisible);
+  if (Object.prototype.hasOwnProperty.call(changes, 'bookModuleProgress')) row[22] = changes.bookModuleProgress;
 }
 
 function setMusicState(adminToken, eventId, enabled) {
@@ -2455,13 +2477,12 @@ function advanceBookPresentation(adminToken, eventId) {
     const hasMoreBooks = remainingReady.length > 0 || remainingFilling.length > 0;
     let changes;
     if (!hasMoreBooks && context.embedded && nextSlide) {
-      changes = {
+      changes = Object.assign({
         activeSlideId: nextSlide.id,
         showResults: false,
         answersOpen: acceptsAnswersV2_(nextSlide.type),
-        bookPhase: 'collecting', activeBookNumber: '', bookStep: 0,
-        bookReactionsVisible: false, updatedAt: new Date()
-      };
+        updatedAt: new Date()
+      }, bookModuleNavigationStateV2_(event, null, nextSlide));
     } else {
       changes = {
         bookPhase: 'collecting', activeBookNumber: '', bookStep: 0,
@@ -3426,7 +3447,8 @@ function parseEventRowV2_(row) {
     activeBookNumber: row[18] === '' ? '' : Number(row[18] || 0),
     bookStep: Math.max(0, Number(row[19] || 0)),
     bookReactionsVisible: asBooleanV2_(row[20]),
-    bookCount: normalizeEventBookCountV2_(row[21])
+    bookCount: normalizeEventBookCountV2_(row[21]),
+    bookModuleProgress: String(row[22] || '')
   };
 }
 
@@ -4357,6 +4379,7 @@ function setEventRuntimeV2_(db, eventId, changes, preparedRowNumber) {
   if (Object.prototype.hasOwnProperty.call(changes, 'activeBookNumber')) values[18] = changes.activeBookNumber === '' ? '' : Number(changes.activeBookNumber || 0);
   if (Object.prototype.hasOwnProperty.call(changes, 'bookStep')) values[19] = Math.max(0, Number(changes.bookStep || 0));
   if (Object.prototype.hasOwnProperty.call(changes, 'bookReactionsVisible')) values[20] = Boolean(changes.bookReactionsVisible);
+  if (Object.prototype.hasOwnProperty.call(changes, 'bookModuleProgress')) values[22] = changes.bookModuleProgress;
   range.setValues([values]);
 }
 
@@ -4456,7 +4479,7 @@ function ensureStoreV2_() {
       'Сохранённое пилотное мероприятие.', 'completed', V2_APP.adminToken,
       randomTokenV2_('kp-join'), V2_APP.legacyDisplayToken, V2_APP.legacySlideId,
       false, false, now, now, 'poll', 'all', false, 0,
-      'collecting', '', 0, false, V2_BOOK_MAX_NUMBER
+      'collecting', '', 0, false, V2_BOOK_MAX_NUMBER, ''
     ]);
     slides.appendRow([
       V2_APP.legacyEventId, V2_APP.legacySlideId, 1, 'single_choice', V2_APP.legacyQuestion,
@@ -4512,7 +4535,8 @@ function migrateStoreV2_(db) {
         '',
         0,
         false,
-        V2_BOOK_MAX_NUMBER
+        V2_BOOK_MAX_NUMBER,
+        ''
       ]]);
     });
   } else {
