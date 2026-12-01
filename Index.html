@@ -1250,7 +1250,7 @@
         return;
       }
       shell(`<div class="topbar">
-          <div><div class="eyebrow">Участник</div><div id="participantIdentityV2" class="brand">${escapeHtml(participantNameV2 || 'Книжный пульт')}</div></div>
+          <div id="participantIdentityV2" class="brand">${escapeHtml(participantNameV2 || 'Книжный пульт')}</div>
           <div class="number" aria-label="Ваш номер"><span id="participantNumber">${participantNumber}</span></div>
         </div>
         <section id="participantCard" class="card"></section>`);
