@@ -696,6 +696,8 @@
     .book-ingredients span { padding:16px 22px; border-radius:999px; background:#f3e7c5; color:var(--book-answer-color); font-size:clamp(22px,3vw,42px); font-weight:800; box-shadow:0 8px 22px rgba(78,56,20,.08); }
     .book-metaphor-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
     .book-metaphor-form-grid .wide { grid-column:1 / -1; }
+    .book-text-limit { line-height:1.3; }
+    .book-text-limit.at-limit { color:var(--berry); font-weight:700; }
     .book-metaphors { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(12px,1.6vw,20px); width:min(1180px,96%); margin:0 auto; }
     .book-metaphor { display:grid; grid-template-columns:minmax(0,1fr); align-content:center; gap:7px; min-width:0; min-height:clamp(105px,14vh,155px); padding:clamp(14px,1.6vw,22px); border:2px solid rgba(135,98,30,.12); border-radius:30px; background:linear-gradient(135deg,rgba(243,231,197,.96),rgba(255,248,230,.93)); box-shadow:0 10px 28px rgba(78,56,20,.09); }
     .book-metaphor > span, .book-metaphor > strong { min-width:0; max-width:100%; word-wrap:break-word; word-break:break-word; overflow-wrap:anywhere; }
@@ -1576,47 +1578,66 @@
       } finally { resumePollingAfterActionV2(); }
     }
 
+    function bookTextFieldMarkupV2({
+      id, questionId, label, value, limit, placeholder = '', multiline = false, wide = false, hidden = false
+    }) {
+      const field = id ? `id="${id}"` : `data-book-extra-question="${escapeHtml(questionId)}"`;
+      const counterId = id ? `${id}Limit` : `bookExtraLimitV2-${escapeHtml(questionId)}`;
+      const attributes = `${field} maxlength="${limit}" aria-describedby="${counterId}"${placeholder ? ` placeholder="${escapeHtml(placeholder)}"` : ''}`;
+      const control = multiline
+        ? `<textarea ${attributes}>${escapeHtml(value || '')}</textarea>`
+        : `<input type="text" ${attributes} value="${escapeHtml(value || '')}">`;
+      return `<label class="field${wide ? ' wide' : ''}"${hidden ? ' hidden' : ''}>${label ? `<span>${escapeHtml(label)}</span>` : ''}${control}<small id="${counterId}" class="muted book-text-limit">До ${limit} символов</small></label>`;
+    }
+
     function bookQuestionSectionMarkupV2(question, values, helpers) {
       const title = escapeHtml(question.title || 'Вопрос');
       const prompt = escapeHtml(question.prompt || '');
       const heading = `<div class="eyebrow">${title}</div>${prompt ? `<h3>${prompt}</h3>` : ''}`;
       if (question.kind === 'long_text') {
         const answer = (values.extraAnswers || {})[question.id] || '';
-        return `<div class="book-form-section">${heading}<label class="field"><textarea data-book-extra-question="${escapeHtml(question.id)}" maxlength="${Number(question.maxLength || 200)}" placeholder="Ваш ответ — по желанию">${escapeHtml(answer)}</textarea><small class="muted">Можно пропустить. До ${Number(question.maxLength || 200)} символов</small></label></div>`;
+        return `<div class="book-form-section">${heading}${bookTextFieldMarkupV2({
+          questionId: question.id, value: answer, limit: question.maxLength || 200,
+          placeholder: 'Ваш ответ — по желанию', multiline: true
+        })}</div>`;
       }
       if (question.kind === 'ingredients') {
         return `<div class="book-form-section">${heading}<div class="book-check-grid">
           ${BOOK_INGREDIENTS_V2.map(item => `<label class="book-check"><input type="checkbox" name="bookIngredientV2" value="${escapeHtml(item)}" ${helpers.known.indexOf(item) !== -1 ? 'checked' : ''}><span>${escapeHtml(item)}</span></label>`).join('')}
           <label class="book-check"><input id="bookIngredientOtherToggleV2" type="checkbox" ${helpers.custom ? 'checked' : ''}><span>Другое</span></label>
-        </div><p id="bookIngredientWarningV2" class="book-ingredient-warning-v2" role="status" hidden>Можно выбрать не больше трёх ингредиентов. Чтобы выбрать другой, снимите одну отметку.</p><input id="bookIngredientOtherV2" maxlength="50" value="${escapeHtml(helpers.custom)}" placeholder="Напишите свой вариант" style="margin-top:10px" ${helpers.custom ? '' : 'hidden'}></div>`;
+        </div><p id="bookIngredientWarningV2" class="book-ingredient-warning-v2" role="status" hidden>Можно выбрать не больше трёх ингредиентов. Чтобы выбрать другой, снимите одну отметку.</p>${bookTextFieldMarkupV2({
+          id: 'bookIngredientOtherV2', label: 'Свой ингредиент', value: helpers.custom, limit: 50, hidden: !helpers.custom
+        })}</div>`;
       }
       if (question.kind === 'aftertaste') {
         return `<div class="book-form-section">${heading}<div class="book-check-grid">
           ${BOOK_AFTERTASTES_V2.map(item => `<label class="book-check"><input type="radio" name="bookAftertasteV2" value="${escapeHtml(item)}" ${helpers.knownAftertaste === item ? 'checked' : ''}><span>${escapeHtml(item)}</span></label>`).join('')}
           <label class="book-check"><input id="bookAftertasteOtherToggleV2" type="radio" name="bookAftertasteV2" value="__other__" ${helpers.customAftertaste ? 'checked' : ''}><span>Другое</span></label>
-        </div><input id="bookAftertasteOtherV2" maxlength="80" value="${escapeHtml(helpers.customAftertaste)}" placeholder="Напишите свой вариант" style="margin-top:10px" ${helpers.customAftertaste ? '' : 'hidden'}></div>`;
+        </div>${bookTextFieldMarkupV2({
+          id: 'bookAftertasteOtherV2', label: 'Своё послевкусие', value: helpers.customAftertaste, limit: 80, hidden: !helpers.customAftertaste
+        })}</div>`;
       }
       if (question.kind === 'metaphors') {
         return `<div class="book-form-section">${heading}<div class="book-metaphor-form-grid">
-          <label class="field"><span>Напитком</span><input id="bookAsDrinkV2" maxlength="60" value="${escapeHtml(values.asDrink || '')}" placeholder="Например, горячим какао"></label>
-          <label class="field"><span>Погодой</span><input id="bookAsWeatherV2" maxlength="60" value="${escapeHtml(values.asWeather || '')}" placeholder="Например, летним дождём"></label>
-          <label class="field"><span>Временем года</span><input id="bookAsSeasonV2" maxlength="60" value="${escapeHtml(values.asSeason || '')}" placeholder="Например, ранней осенью"></label>
-          <label class="field"><span>Музыкой</span><input id="bookAsMusicV2" maxlength="60" value="${escapeHtml(values.asMusic || '')}" placeholder="Например, тихим джазом"></label>
-          <label class="field"><span>Цветом</span><input id="bookAsColorV2" maxlength="60" value="${escapeHtml(values.asColor || '')}" placeholder="Например, янтарным"></label>
-          <label class="field wide"><span>Если бы атмосфера этой книги была местом, где бы вы оказались?</span><textarea id="bookAsPlaceV2" maxlength="150" placeholder="Короткий свободный ответ">${escapeHtml(values.asPlace || '')}</textarea><small class="muted">До 150 символов</small></label>
+          ${bookTextFieldMarkupV2({ id: 'bookAsDrinkV2', label: 'Напитком', value: values.asDrink, limit: 60, placeholder: 'Например, горячим какао' })}
+          ${bookTextFieldMarkupV2({ id: 'bookAsWeatherV2', label: 'Погодой', value: values.asWeather, limit: 60, placeholder: 'Например, летним дождём' })}
+          ${bookTextFieldMarkupV2({ id: 'bookAsSeasonV2', label: 'Временем года', value: values.asSeason, limit: 60, placeholder: 'Например, ранней осенью' })}
+          ${bookTextFieldMarkupV2({ id: 'bookAsMusicV2', label: 'Музыкой', value: values.asMusic, limit: 60, placeholder: 'Например, тихим джазом' })}
+          ${bookTextFieldMarkupV2({ id: 'bookAsColorV2', label: 'Цветом', value: values.asColor, limit: 60, placeholder: 'Например, янтарным' })}
+          ${bookTextFieldMarkupV2({
+            id: 'bookAsPlaceV2', label: 'Если бы атмосфера этой книги была местом, где бы вы оказались?',
+            value: values.asPlace, limit: 150, placeholder: 'Короткий свободный ответ', multiline: true, wide: true
+          })}
         </div></div>`;
       }
       const fieldByKind = {
-        read_if: { id: 'bookReadIfV2', value: values.readIf || '', tag: 'textarea', limit: 150 },
-        avoid_if: { id: 'bookAvoidIfV2', value: values.avoidIf || '', tag: 'textarea', limit: 150 },
-        one_word: { id: 'bookOneWordV2', value: values.oneWord || '', tag: 'input', limit: 40 }
+        read_if: { id: 'bookReadIfV2', value: values.readIf, multiline: true, limit: 150 },
+        avoid_if: { id: 'bookAvoidIfV2', value: values.avoidIf, multiline: true, limit: 150 },
+        one_word: { id: 'bookOneWordV2', value: values.oneWord, limit: 40 }
       };
       const field = fieldByKind[question.kind];
       if (!field) return '';
-      const control = field.tag === 'textarea'
-        ? `<textarea id="${field.id}" maxlength="${field.limit}">${escapeHtml(field.value)}</textarea>`
-        : `<input id="${field.id}" maxlength="${field.limit}" value="${escapeHtml(field.value)}">`;
-      return `<div class="book-form-section">${heading}<label class="field">${control}<small class="muted">Можно пропустить. До ${field.limit} символов</small></label></div>`;
+      return `<div class="book-form-section">${heading}${bookTextFieldMarkupV2(field)}</div>`;
     }
 
     function bookCardFormMarkupV2(card, questions) {
@@ -1633,12 +1654,12 @@
           <div class="book-form-section"><div class="eyebrow">Выданный номер</div><h2 style="margin-top:7px">Книга №${Number(values.bookNumber)}</h2><input id="bookNumberV2" type="hidden" value="${Number(values.bookNumber)}"></div>
           ${questionSections}
           <div class="book-form-section form-stack"><h3>Скрытая часть</h3>
-            <label class="field"><span>Название книги</span><input id="bookTitleV2" maxlength="160" value="${escapeHtml(values.title || '')}"></label>
-            <label class="field"><span>Автор</span><input id="bookAuthorV2" maxlength="120" value="${escapeHtml(values.author || '')}"></label>
+            ${bookTextFieldMarkupV2({ id: 'bookTitleV2', label: 'Название книги', value: values.title, limit: 160 })}
+            ${bookTextFieldMarkupV2({ id: 'bookAuthorV2', label: 'Автор', value: values.author, limit: 120 })}
           </div>
           <div class="book-form-section"><h3>Как представить вашу книгу</h3><div class="book-check-grid">
             ${[['self','Представлю книгу самостоятельно'],['host','Пусть книгу представит ведущий']].map(item => `<label class="book-check"><input type="radio" name="bookPresentationModeV2" value="${item[0]}" ${(values.presentationMode || 'self') === item[0] ? 'checked' : ''}><span>${item[1]}</span></label>`).join('')}
-          </div><label class="field" style="margin-top:12px"><span>Ваше имя — необязательно</span><input id="bookParticipantNameV2" maxlength="40" value="${escapeHtml(values.participantName || '')}"></label></div>
+          </div>${bookTextFieldMarkupV2({ id: 'bookParticipantNameV2', label: 'Ваше имя — необязательно', value: values.participantName, limit: 40 })}</div>
           <button class="btn success" type="submit">${values.status === 'submitted' ? 'Сохранить изменения' : 'Отправить визитку'}</button>
         </form>`;
     }
@@ -1648,6 +1669,11 @@
       const limit = field.maxLength;
       if (limit >= 0 && field.value.length > limit) {
         field.value = field.value.slice(0, limit).replace(/[\uD800-\uDBFF]$/, '');
+      }
+      const counter = field.nextElementSibling;
+      if (counter?.classList.contains('book-text-limit')) {
+        counter.textContent = `${field.value.length} из ${limit} символов`;
+        counter.classList.toggle('at-limit', field.value.length >= limit);
       }
     }
 
@@ -1661,10 +1687,17 @@
       updateBookIngredientSelectionV2(form);
       form.querySelectorAll('input[name="bookAftertasteV2"]').forEach(input => input.addEventListener('change', syncBookCardOtherFieldsV2));
       syncBookCardOtherFieldsV2();
+      form.addEventListener('beforeinput', event => {
+        const field = event.target;
+        if (event.cancelable && event.inputType === 'insertText' &&
+            field.matches('input[maxlength], textarea[maxlength]') &&
+            field.value.length >= field.maxLength && field.selectionStart === field.selectionEnd) {
+          event.preventDefault();
+        }
+      });
       const onEdit = event => {
-        if (event.isComposing) return;
         limitBookCardFieldV2(event.target);
-        scheduleBookCardDraftSaveV2(form);
+        if (!event.isComposing) scheduleBookCardDraftSaveV2(form);
       };
       ['input', 'change', 'compositionend'].forEach(type => form.addEventListener(type, onEdit));
       form.addEventListener('submit', submitBookCardV2);
@@ -1735,10 +1768,10 @@
     function syncBookCardOtherFieldsV2() {
       const ingredientToggle = document.getElementById('bookIngredientOtherToggleV2');
       const ingredientField = document.getElementById('bookIngredientOtherV2');
-      if (ingredientField) ingredientField.hidden = !(ingredientToggle && ingredientToggle.checked);
+      if (ingredientField) ingredientField.closest('.field').hidden = !ingredientToggle?.checked;
       const aftertasteToggle = document.getElementById('bookAftertasteOtherToggleV2');
       const aftertasteField = document.getElementById('bookAftertasteOtherV2');
-      if (aftertasteField) aftertasteField.hidden = !(aftertasteToggle && aftertasteToggle.checked);
+      if (aftertasteField) aftertasteField.closest('.field').hidden = !aftertasteToggle?.checked;
     }
 
     function updateBookIngredientSelectionV2(form) {
