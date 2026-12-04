@@ -865,8 +865,7 @@ const V2_RUNTIME_BUSY_MESSAGE = 'Данные сейчас обновляютс�
 const V2_LIVE_CACHE_TTL_SECONDS = 21600;
 const V2_LIVE_CACHE_PREFIX = 'kp-live-runtime-v1-';
 const V2_LIVE_REVISION_PREFIX = 'KP_LIVE_REVISION_V2_';
-const V2_RECONNECT_QR_DURATION_MS = 20000;
-const V2_RECONNECT_QR_PREFIX = 'KP_RECONNECT_QR_UNTIL_V2_';
+const V2_RECONNECT_QR_PREFIX = 'KP_RECONNECT_QR_OPEN_V2_';
 // A larger chunk keeps an ordinary 15-30 person event in one cache value.
 // This matters because every extra chunk adds another CacheService read on
 // every phone and on the public screen.
@@ -1089,6 +1088,7 @@ function bootstrap(client) {
     const state = event.status === 'running'
       ? buildPresentationStateV2_(db, event.id, true)
       : buildDisplayWaitingStateV2_(event);
+    state.reconnectQrVisible = isReconnectQrVisibleV2_(event);
     const result = {
       mode: 'display',
       state: state,
@@ -1235,6 +1235,7 @@ function deleteEvent(adminToken, eventId) {
     deleteRowsByEventV2_(db.getSheetByName('Participants'), event.id);
     deleteRowsByEventV2_(db.getSheetByName('BookCards'), event.id);
     deleteRowsByEventV2_(db.getSheetByName('BookReactions'), event.id);
+    clearReconnectQrV2_(event.id);
     deleteRowsByEventV2_(db.getSheetByName('Media'), event.id, 2);
     deleteRowsByEventV2_(db.getSheetByName('Slides'), event.id);
     db.getSheetByName('Events').deleteRow(findEventRowV2_(db.getSheetByName('Events'), event.id));
@@ -1413,6 +1414,7 @@ function startEvent(adminToken, eventId) {
       throw new Error('Добавьте хотя бы один вопрос викторины.');
     }
     // Новый запуск всегда начинается с чистой нумерацией и без старых ответов.
+    clearReconnectQrV2_(event.id);
     deleteRowsByEventV2_(db.getSheetByName('Participants'), event.id);
     deleteRowsByEventV2_(db.getSheetByName('Responses'), event.id);
     deleteRowsByEventV2_(db.getSheetByName('BookCards'), event.id);
@@ -1445,6 +1447,7 @@ function finishEvent(adminToken, eventId) {
       answersOpen: false, musicEnabled: false,
       musicRevision: Number(event.musicRevision || 0) + 1, updatedAt: new Date()
     });
+    clearReconnectQrV2_(event.id);
     // Keep the completed meeting's participants and answers for analysis.
     // A new run still starts clean: startEvent removes the old live data.
     removeLiveRuntimeSnapshotV2_(event.id);
@@ -2002,7 +2005,7 @@ function getDisplayState(eventId, displayToken, audioPrepared) {
   const state = event.status === 'running'
     ? buildPresentationStateFromSnapshotV2_(snapshot, event.id, true)
     : buildDisplayWaitingStateV2_(event, snapshot.revision);
-  state.reconnectQrUntil = event.status === 'running' ? getReconnectQrUntilV2_(event.id) : 0;
+  state.reconnectQrVisible = isReconnectQrVisibleV2_(event);
   return state;
 }
 
@@ -2010,25 +2013,29 @@ function reconnectQrPropertyKeyV2_(eventId) {
   return V2_RECONNECT_QR_PREFIX + String(eventId || '');
 }
 
-function getReconnectQrUntilV2_(eventId) {
-  const properties = PropertiesService.getScriptProperties();
-  const key = reconnectQrPropertyKeyV2_(eventId);
-  const until = Number(properties.getProperty(key) || 0);
-  if (until > Date.now()) return until;
-  if (until) properties.deleteProperty(key);
-  return 0;
+function isReconnectQrVisibleV2_(event) {
+  return event.status === 'running' &&
+    PropertiesService.getScriptProperties().getProperty(reconnectQrPropertyKeyV2_(event.id)) === '1';
 }
 
-function showReconnectQr(adminToken, eventId) {
+function clearReconnectQrV2_(eventId) {
+  PropertiesService.getScriptProperties().deleteProperty(reconnectQrPropertyKeyV2_(eventId));
+}
+
+function setReconnectQrVisibility(adminToken, eventId, visible) {
   requireAdminV2_(adminToken);
   const db = ensureStoreV2_();
-  const event = requireAdminEventV2_(db, eventId);
-  requireRunningEventV2_(event);
-  const until = Date.now() + V2_RECONNECT_QR_DURATION_MS;
-  PropertiesService.getScriptProperties().setProperty(
-    reconnectQrPropertyKeyV2_(event.id), String(until)
-  );
-  return { until: until, durationSeconds: Math.round(V2_RECONNECT_QR_DURATION_MS / 1000) };
+  return withRuntimeLockV2_(function() {
+    const event = requireAdminEventV2_(db, eventId);
+    requireRunningEventV2_(event);
+    const show = visible === true;
+    if (show) {
+      PropertiesService.getScriptProperties().setProperty(reconnectQrPropertyKeyV2_(event.id), '1');
+    } else {
+      clearReconnectQrV2_(event.id);
+    }
+    return { visible: show };
+  });
 }
 
 function bookFlowContextV2_(snapshot, event) {
@@ -2938,6 +2945,7 @@ function buildConductStateV2_(db, eventId, preparedSnapshot) {
   state.displayAudioReady = isDisplayAudioReadyV2_(eventId);
   state.audioPlaybackError = getDisplayAudioErrorV2_(eventId);
   const event = readEventFromSnapshotV2_(snapshot, eventId);
+  state.reconnectQrVisible = isReconnectQrVisibleV2_(event);
   state.participantConnections = buildParticipantConnectionsV2_(snapshot, event);
   state.duplicateParticipantCount = state.participantConnections.filter(function(item) {
     return Boolean(item.duplicateOf);

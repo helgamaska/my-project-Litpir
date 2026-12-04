@@ -2301,7 +2301,6 @@
     let conductStateAppliedV2 = 0;
     let displayStateRequestV2 = 0;
     let displayStateAppliedV2 = 0;
-    let displayReconnectQrTimerV2 = null;
     const PRESENTER_NAVIGATION_TIMEOUT_MS_V2 = 15000;
     let liveRevisionAppliedV2 = 0;
     let imageOptionDraftsV2 = [];
@@ -3913,7 +3912,7 @@
               <button id="bookPreviousEventSlideV2" class="btn secondary" type="button" hidden>К предыдущему слайду</button>
               <button id="toggleMusicV2" class="btn secondary" type="button">Включить музыку</button>
               <a class="btn secondary center" href="${escapeHtml(links.display)}" target="_blank" rel="noopener">Экран для смарт-доски</a>
-              <button id="showReconnectQrV2" class="btn secondary" type="button">Показать QR на доске — 20 сек.</button>
+              <button id="showReconnectQrV2" class="btn secondary" type="button">Показать QR на доске</button>
             </div>
             <div id="conductAudioMessageV2" class="message"></div>
             <button id="finishEventV2" class="btn danger" type="button" style="width:100%;margin-top:18px">Завершить мероприятие</button>
@@ -3941,7 +3940,7 @@
       document.getElementById('bookReturnCollectionV2').addEventListener('click', () => runBookAdminActionV2('returnToBookCollection'));
       document.getElementById('bookContinuePollV2').addEventListener('click', continueAfterBookModuleV2);
       document.getElementById('toggleMusicV2').addEventListener('click', toggleMusicV2);
-      document.getElementById('showReconnectQrV2').addEventListener('click', showReconnectQrOnDisplayV2);
+      document.getElementById('showReconnectQrV2').addEventListener('click', toggleReconnectQrOnDisplayV2);
       document.getElementById('printReconnectQrV2').addEventListener('click', printParticipantQrV2);
       document.getElementById('finishEventV2').addEventListener('click', finishEventFromConductV2);
       updateBookConductV2(current);
@@ -3981,6 +3980,7 @@
       current = state;
       document.querySelectorAll('#bookConductControlsV2 button').forEach(button => button.disabled = false);
       const phase = state.bookPhase;
+      updateReconnectQrControlV2(state);
       const reactionProgress = bookReactionProgressV2(state);
       setText('runParticipants', state.participantCount);
       setText('runResponsesLabelV2', phase === 'reaction' ? 'Поставили реакцию' : 'Визиток');
@@ -4331,18 +4331,26 @@
       } finally { resumePollingAfterActionV2(); }
     }
 
-    async function showReconnectQrOnDisplayV2(event) {
-      const button = event && event.currentTarget ? event.currentTarget : document.getElementById('showReconnectQrV2');
+    function updateReconnectQrControlV2(state) {
+      setText('showReconnectQrV2', state.reconnectQrVisible ? 'Закрыть QR-код' : 'Показать QR на доске');
+    }
+
+    async function toggleReconnectQrOnDisplayV2(event) {
+      if (!current || actionInFlightV2) return;
+      const button = event.currentTarget;
+      const visible = !current.reconnectQrVisible;
       pausePollingForActionV2();
-      if (button) button.disabled = true;
+      button.disabled = true;
       try {
-        const result = await callRuntimeV2('showReconnectQr', CONFIG.key, CONFIG.eventId);
-        const seconds = Number(result && result.durationSeconds || 30);
-        setText('conductMessage', `QR-код показан на доске на ${seconds} секунд. Текущий слайд и музыка не изменены.`);
+        const result = await callRuntimeV2('setReconnectQrVisibility', CONFIG.key, CONFIG.eventId, visible);
+        conductStateAppliedV2 = ++conductStateRequestV2;
+        current.reconnectQrVisible = result.visible;
+        updateReconnectQrControlV2(current);
+        setText('conductMessage', '');
       } catch (error) {
         setText('conductMessage', error.message);
       } finally {
-        if (button) button.disabled = false;
+        button.disabled = false;
         resumePollingAfterActionV2();
       }
     }
@@ -4390,7 +4398,7 @@
             <div class="conduct-controls">
               <button id="previousSlideV2" class="btn secondary" type="button">Назад</button><button id="nextSlideV2" class="btn secondary" type="button">Следующий</button>
               <button id="showResultsV2" class="btn" data-run-action="results" type="button">Показать результаты</button><button id="toggleMusicV2" class="btn secondary" type="button">Включить музыку</button><a id="displayLinkV2" class="btn secondary center" href="${escapeHtml(links.display)}" target="_blank" rel="noopener">Экран для смарт-доски</a>
-              <button id="showReconnectQrV2" class="btn secondary" type="button">Показать QR на доске — 20 сек.</button>
+              <button id="showReconnectQrV2" class="btn secondary" type="button">Показать QR на доске</button>
             </div>
             <div id="conductAudioMessageV2" class="message"></div>
             <div id="quizResultViewControlsV2" class="quiz-result-view-controls" hidden>
@@ -4417,7 +4425,7 @@
       document.getElementById('showAllQuizResultsV2').addEventListener('click', () => changeQuizResultViewV2('all'));
       document.getElementById('showTop3QuizResultsV2').addEventListener('click', () => changeQuizResultViewV2('top3'));
       document.getElementById('toggleMusicV2').addEventListener('click', toggleMusicV2);
-      document.getElementById('showReconnectQrV2').addEventListener('click', showReconnectQrOnDisplayV2);
+      document.getElementById('showReconnectQrV2').addEventListener('click', toggleReconnectQrOnDisplayV2);
       document.getElementById('printReconnectQrV2').addEventListener('click', printParticipantQrV2);
       document.getElementById('finishEventV2').addEventListener('click', finishEventFromConductV2);
       paintDynamicQrV2(document.getElementById('eventQrV2'), links.participant);
@@ -4477,6 +4485,7 @@
       document.querySelectorAll('[data-run-action]').forEach(button => button.disabled = false);
       const reconnectQrButton = document.getElementById('showReconnectQrV2');
       if (reconnectQrButton) reconnectQrButton.disabled = false;
+      updateReconnectQrControlV2(state);
       const printQrButton = document.getElementById('printReconnectQrV2');
       if (printQrButton) printQrButton.disabled = false;
       const qrPanel = document.getElementById('conductQrPanelV2');
@@ -5017,18 +5026,7 @@
 
     function updateReconnectQrOverlayV2(state) {
       const overlay = document.getElementById('displayReconnectQrOverlayV2');
-      if (!overlay) return;
-      const until = Number(state && state.reconnectQrUntil || 0);
-      const remaining = until - Date.now();
-      overlay.hidden = remaining <= 0;
-      clearTimeout(displayReconnectQrTimerV2);
-      displayReconnectQrTimerV2 = null;
-      if (remaining > 0) {
-        displayReconnectQrTimerV2 = setTimeout(() => {
-          const currentOverlay = document.getElementById('displayReconnectQrOverlayV2');
-          if (currentOverlay) currentOverlay.hidden = true;
-        }, remaining + 80);
-      }
+      if (overlay) overlay.hidden = !state.reconnectQrVisible;
     }
 
     function updateDisplay(state) {
