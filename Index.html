@@ -1609,15 +1609,16 @@
           ${BOOK_INGREDIENTS_V2.map(item => `<label class="book-check"><input type="checkbox" name="bookIngredientV2" value="${escapeHtml(item)}" ${helpers.known.indexOf(item) !== -1 ? 'checked' : ''}><span>${escapeHtml(item)}</span></label>`).join('')}
           <label class="book-check"><input id="bookIngredientOtherToggleV2" type="checkbox" ${helpers.custom ? 'checked' : ''}><span>Другое</span></label>
         </div><p id="bookIngredientWarningV2" class="book-ingredient-warning-v2" role="status" hidden>Можно выбрать не больше трёх ингредиентов. Чтобы выбрать другой, снимите одну отметку.</p>${bookTextFieldMarkupV2({
-          id: 'bookIngredientOtherV2', label: 'Свой ингредиент', value: helpers.custom, limit: 50, hidden: !helpers.custom
+          id: 'bookIngredientOtherV2', label: 'Свой ингредиент — обязательно', value: helpers.custom, limit: 50, hidden: !helpers.custom
         })}</div>`;
       }
       if (question.kind === 'aftertaste') {
         return `<div class="book-form-section">${heading}<div class="book-check-grid">
           ${BOOK_AFTERTASTES_V2.map(item => `<label class="book-check"><input type="radio" name="bookAftertasteV2" value="${escapeHtml(item)}" ${helpers.knownAftertaste === item ? 'checked' : ''}><span>${escapeHtml(item)}</span></label>`).join('')}
           <label class="book-check"><input id="bookAftertasteOtherToggleV2" type="radio" name="bookAftertasteV2" value="__other__" ${helpers.customAftertaste ? 'checked' : ''}><span>Другое</span></label>
+          <label class="book-check"><input type="radio" name="bookAftertasteV2" value=""><span>Пропустить вопрос</span></label>
         </div>${bookTextFieldMarkupV2({
-          id: 'bookAftertasteOtherV2', label: 'Своё послевкусие', value: helpers.customAftertaste, limit: 80, hidden: !helpers.customAftertaste
+          id: 'bookAftertasteOtherV2', label: 'Своё послевкусие — обязательно', value: helpers.customAftertaste, limit: 80, hidden: !helpers.customAftertaste
         })}</div>`;
       }
       if (question.kind === 'metaphors') {
@@ -1700,6 +1701,9 @@
       });
       const onEdit = event => {
         limitBookCardFieldV2(event.target);
+        if (event.target.id === 'bookIngredientOtherV2' || event.target.id === 'bookAftertasteOtherV2') {
+          syncBookCardOtherFieldsV2();
+        }
         if (!event.isComposing) scheduleBookCardDraftSaveV2(form);
       };
       ['input', 'change', 'compositionend'].forEach(type => form.addEventListener(type, onEdit));
@@ -1769,12 +1773,18 @@
     }
 
     function syncBookCardOtherFieldsV2() {
-      const ingredientToggle = document.getElementById('bookIngredientOtherToggleV2');
-      const ingredientField = document.getElementById('bookIngredientOtherV2');
-      if (ingredientField) ingredientField.closest('.field').hidden = !ingredientToggle?.checked;
-      const aftertasteToggle = document.getElementById('bookAftertasteOtherToggleV2');
-      const aftertasteField = document.getElementById('bookAftertasteOtherV2');
-      if (aftertasteField) aftertasteField.closest('.field').hidden = !aftertasteToggle?.checked;
+      const options = [
+        ['bookIngredientOtherToggleV2', 'bookIngredientOtherV2', 'Напишите свой ингредиент или снимите отметку «Другое».'],
+        ['bookAftertasteOtherToggleV2', 'bookAftertasteOtherV2', 'Напишите своё послевкусие, выберите готовый вариант или пропустите вопрос.']
+      ];
+      for (const [toggleId, fieldId, emptyMessage] of options) {
+        const field = document.getElementById(fieldId);
+        if (!field) continue;
+        const selected = Boolean(document.getElementById(toggleId)?.checked);
+        field.closest('.field').hidden = !selected;
+        field.required = selected;
+        field.setCustomValidity(selected && !field.value.trim() ? emptyMessage : '');
+      }
     }
 
     function updateBookIngredientSelectionV2(form) {
@@ -1796,16 +1806,13 @@
       event.preventDefault();
       const form = event.currentTarget;
       form.querySelectorAll('[maxlength]').forEach(limitBookCardFieldV2);
+      syncBookCardOtherFieldsV2();
+      if (!form.reportValidity()) return;
       if (updateBookIngredientSelectionV2(form) > 3) return setBookIngredientWarningV2(true, true);
       const ingredients = Array.from(form.querySelectorAll('input[name="bookIngredientV2"]:checked')).map(input => input.value);
-      const otherToggle = document.getElementById('bookIngredientOtherToggleV2');
-      const otherField = document.getElementById('bookIngredientOtherV2');
-      const other = otherField ? otherField.value.trim() : '';
-      if (otherToggle && otherToggle.checked && other) ingredients.push(other);
+      const otherIngredientSelected = document.getElementById('bookIngredientOtherToggleV2')?.checked;
       const aftertasteChoice = form.querySelector('input[name="bookAftertasteV2"]:checked');
-      const aftertasteOtherField = document.getElementById('bookAftertasteOtherV2');
-      const aftertaste = aftertasteChoice
-        ? (aftertasteChoice.value === '__other__' ? (aftertasteOtherField ? aftertasteOtherField.value.trim() : '') : aftertasteChoice.value) : '';
+      const otherAftertasteSelected = aftertasteChoice?.value === '__other__';
       const fieldValue = id => {
         const field = document.getElementById(id);
         return field ? field.value : '';
@@ -1818,7 +1825,10 @@
         bookNumber: fieldValue('bookNumberV2'),
         participantName: fieldValue('bookParticipantNameV2'),
         presentationMode: (form.querySelector('input[name="bookPresentationModeV2"]:checked') || {}).value || 'self',
-        ingredients, aftertaste, extraAnswers,
+        ingredients, extraAnswers,
+        otherIngredient: otherIngredientSelected ? fieldValue('bookIngredientOtherV2') : null,
+        aftertaste: otherAftertasteSelected ? '' : (aftertasteChoice?.value || ''),
+        otherAftertaste: otherAftertasteSelected ? fieldValue('bookAftertasteOtherV2') : null,
         asDrink: fieldValue('bookAsDrinkV2'),
         asWeather: fieldValue('bookAsWeatherV2'),
         asSeason: fieldValue('bookAsSeasonV2'),

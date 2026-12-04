@@ -2546,16 +2546,25 @@ function normalizeBookCardDraftV2_(draft, questions, limit) {
   if (!bookNumber || bookNumber < 1 || bookNumber > maximum) {
     throw new Error('Проверьте номер, полученный вами. Допустимы номера от 1 до ' + maximum + '.');
   }
-  const ingredients = (Array.isArray(value.ingredients) ? value.ingredients : [])
-    .map(function(item) { return cleanTextV2_(item).slice(0, 50); }).filter(Boolean);
-  if (ingredients.length > 3) throw new Error('Выберите не больше трёх ингредиентов.');
-  const mode = ['self', 'host'].indexOf(String(value.presentationMode || '')) !== -1
-    ? String(value.presentationMode) : 'self';
   const short = function(text, limit, message) {
     const result = cleanTextV2_(text);
     if (result.length > limit) throw new Error(message);
     return result;
   };
+  const ingredients = (Array.isArray(value.ingredients) ? value.ingredients : [])
+    .map(function(item) { return cleanTextV2_(item).slice(0, 50); }).filter(Boolean);
+  if (value.otherIngredient != null) {
+    const otherIngredient = short(value.otherIngredient, 50, 'Сократите свой ингредиент до 50 символов.');
+    if (!otherIngredient) throw new Error('Напишите свой ингредиент или снимите отметку «Другое».');
+    ingredients.push(otherIngredient);
+  }
+  if (ingredients.length > 3) throw new Error('Выберите не больше трёх ингредиентов.');
+  const aftertaste = short(value.otherAftertaste ?? value.aftertaste, 80, 'Сократите послевкусие до 80 символов.');
+  if (value.otherAftertaste != null && !aftertaste) {
+    throw new Error('Напишите своё послевкусие, выберите готовый вариант или пропустите вопрос.');
+  }
+  const mode = ['self', 'host'].indexOf(String(value.presentationMode || '')) !== -1
+    ? String(value.presentationMode) : 'self';
   const rawExtra = value.extraAnswers && typeof value.extraAnswers === 'object' ? value.extraAnswers : {};
   const extraAnswers = {};
   normalizeBookQuestionsV2_(questions).forEach(function(question) {
@@ -2570,7 +2579,7 @@ function normalizeBookCardDraftV2_(draft, questions, limit) {
     participantName: short(value.participantName, 40, 'Сократите имя до 40 символов.'),
     presentationMode: mode,
     ingredients: ingredients,
-    aftertaste: short(value.aftertaste, 80, 'Сократите послевкусие до 80 символов.'),
+    aftertaste: aftertaste,
     asDrink: short(value.asDrink, 60, 'Сократите ответ про напиток до 60 символов.'),
     asWeather: short(value.asWeather, 60, 'Сократите ответ про погоду до 60 символов.'),
     asSeason: short(value.asSeason, 60, 'Сократите ответ про время года до 60 символов.'),
