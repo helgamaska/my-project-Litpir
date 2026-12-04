@@ -2334,11 +2334,11 @@ function startBookPresentation(adminToken, eventId, bookNumber) {
   });
 }
 
-function navigateBookPresentation(adminToken, eventId, direction) {
+function navigateBookPresentation(adminToken, eventId, direction, fromQuestion) {
   requireAdminV2_(adminToken);
   const db = ensureStoreV2_();
   return withRuntimeLockV2_(function() {
-    const snapshot = getLiveRuntimeSnapshotV2_(db, eventId);
+    const snapshot = refreshLiveRuntimeSnapshotIfChangedV2_(db, eventId, getLiveRuntimeSnapshotV2_(db, eventId));
     const eventRowIndex = snapshot.events.findIndex(function(row) { return String(row[0]) === String(eventId || ''); });
     if (eventRowIndex < 0) throw new Error('Мероприятие не найдено.');
     const event = parseEventRowV2_(snapshot.events[eventRowIndex]);
@@ -2348,7 +2348,14 @@ function navigateBookPresentation(adminToken, eventId, direction) {
     const card = findBookCardFromSnapshotV2_(snapshot, event, context.moduleId, event.activeBookNumber);
     if (!card) throw new Error('Визитка книги не найдена.');
     const steps = bookCardStepsV2_(card, context.slide && context.slide.bookQuestions);
+    // A repeat may arrive after the host has already changed question or book.
+    if (fromQuestion && (String(fromQuestion.slideId) !== context.moduleId ||
+        Number(fromQuestion.bookNumber) !== Number(event.activeBookNumber) ||
+        Number(fromQuestion.step) !== event.bookStep)) {
+      return buildConductStateV2_(db, event.id, snapshot);
+    }
     const next = Math.max(0, Math.min(Math.max(steps.length - 1, 0), event.bookStep + (Number(direction) < 0 ? -1 : 1)));
+    if (next === event.bookStep) return buildConductStateV2_(db, event.id, snapshot);
     const changes = { bookStep: next, updatedAt: new Date() };
     setEventRuntimeV2_(db, event.id, changes, eventRowIndex + 2);
     applyEventRuntimeToSnapshotV2_(snapshot, eventRowIndex, changes);

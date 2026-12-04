@@ -2611,7 +2611,7 @@
         if (current.bookPhase !== 'presenting') return;
         const button = document.getElementById(direction > 0 ? 'bookNextV2' : 'bookPreviousV2');
         if (!button || button.hidden || button.disabled) return;
-        runBookAdminActionV2('navigateBookPresentation', direction);
+        navigateBookQuestionV2(direction);
         return;
       }
 
@@ -3893,7 +3893,7 @@
             <div id="bookConductControlsV2" class="conduct-controls">
               <button id="bookPreviousEventSlideV2" class="btn secondary" type="button" hidden>К предыдущему слайду</button>
               <button id="bookPreviousV2" class="btn secondary" type="button">${current.bookModule ? 'Предыдущий вопрос' : 'Назад'}</button>
-              <button id="bookNextV2" class="btn secondary" type="button">Дальше</button>
+              <button id="bookNextV2" class="btn secondary" type="button">Следующий вопрос</button>
               <button id="bookRevealV2" class="btn" type="button">Раскрыть книгу</button>
               <button id="bookOpenReactionsV2" class="btn" type="button">Открыть реакции</button>
               <button id="bookShowReactionsV2" class="btn" type="button">Показать результаты реакций</button>
@@ -3921,8 +3921,8 @@
         </div>`);
       paintDynamicQrV2(document.getElementById('eventQrV2'), links.participant);
       document.getElementById('bookPreviousEventSlideV2').addEventListener('click', () => navigateSlideV2(-1));
-      document.getElementById('bookPreviousV2').addEventListener('click', () => runBookAdminActionV2('navigateBookPresentation', -1));
-      document.getElementById('bookNextV2').addEventListener('click', () => runBookAdminActionV2('navigateBookPresentation', 1));
+      document.getElementById('bookPreviousV2').addEventListener('click', () => navigateBookQuestionV2(-1));
+      document.getElementById('bookNextV2').addEventListener('click', () => navigateBookQuestionV2(1));
       document.getElementById('bookRevealV2').addEventListener('click', () => runBookAdminActionV2('revealBook'));
       document.getElementById('bookOpenReactionsV2').addEventListener('click', () => runBookAdminActionV2('openBookReactions'));
       document.getElementById('bookShowReactionsV2').addEventListener('click', () => runBookAdminActionV2('showBookReactionResults'));
@@ -3979,7 +3979,10 @@
         : (state.bookCards || []).length);
       renderParticipantConnectionsV2(state);
       const labels = { collecting: 'Сбор визиток', presenting: 'Представление книги', revealed: 'Книга раскрыта', reaction: 'Реакции участников', summary: 'Общий итог' };
-      setText('bookConductPhaseV2', labels[state.bookPhase] || 'Книжная визитка');
+      const steps = Number(state.bookStepCount || 0);
+      const progressLabel = phase === 'presenting' && steps
+        ? ` · экран ${Math.min(Number(state.bookStep || 0) + 1, steps)} из ${steps}` : '';
+      setText('bookConductPhaseV2', (labels[phase] || 'Книжная визитка') + progressLabel);
       const content = document.getElementById('bookConductContentV2');
       const cards = state.bookCards || [];
       const people = state.bookParticipants || [];
@@ -4011,7 +4014,6 @@
           ? `<p class="status" id="bookCurrentPresenterV2">${bookPresenterHeadingV2(activeBook, participantsByBook.get(activeBook))}</p>` : '';
         content.innerHTML = presenterHeading + bookDisplayMarkupV2(state, false);
       }
-      const steps = Number(state.bookStepCount || 0);
       document.getElementById('bookPreviousEventSlideV2').hidden = !state.bookModule || state.slideIndex < 1;
       const previous = document.getElementById('bookPreviousV2');
       const next = document.getElementById('bookNextV2');
@@ -4640,11 +4642,26 @@
       const slides = current.slides || (pageDataV2.state && pageDataV2.state.slides) || [];
       const actual = slides[nextIndex];
       if (!actual) return;
+      return runPresenterNavigationV2('activateSlide', actual.id);
+    }
+
+    function navigateBookQuestionV2(direction) {
+      if (!current || current.bookPhase !== 'presenting') return;
+      const step = Number(current.bookStep || 0);
+      const next = step + direction;
+      if (next < 0 || next >= Number(current.bookStepCount || 0)) return;
+      return runPresenterNavigationV2('navigateBookPresentation', direction, {
+        slideId: current.slideId, bookNumber: current.activeBookNumber, step
+      });
+    }
+
+    async function runPresenterNavigationV2(action, ...args) {
+      if (actionInFlightV2) return;
       pausePollingForActionV2();
       document.querySelectorAll('button').forEach(button => button.disabled = true);
       let navigationTimedOut = false;
       try {
-        const state = await presenterNavigationCallV2('activateSlide', CONFIG.key, CONFIG.eventId, actual.id);
+        const state = await presenterNavigationCallV2(action, CONFIG.key, CONFIG.eventId, ...args);
         pageDataV2.state = state;
         applyConductStateV2(state);
         setText('conductMessage', '');
