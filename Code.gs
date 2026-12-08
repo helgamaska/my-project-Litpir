@@ -1565,7 +1565,7 @@ function activateSlide(adminToken, eventId, slideId) {
       activeSlideId: slide.id, showResults: false,
       answersOpen: acceptsAnswersV2_(slide.type) && (!currentSlide || slide.orderNo > currentSlide.orderNo),
       updatedAt: new Date()
-    }, bookModuleNavigationStateV2_(event, currentSlide, slide));
+    }, prepareBookModuleNavigationV2_(db, snapshot, event, currentSlide, slide));
     setEventRuntimeV2_(db, event.id, changes, eventRowIndex + 2);
     applyEventRuntimeToSnapshotV2_(snapshot, eventRowIndex, changes);
     cacheLiveRuntimeSnapshotV2_(snapshot, event.id, true);
@@ -1573,7 +1573,7 @@ function activateSlide(adminToken, eventId, slideId) {
   });
 }
 
-function bookModuleNavigationStateV2_(event, fromSlide, toSlide) {
+function prepareBookModuleNavigationV2_(db, snapshot, event, fromSlide, toSlide) {
   const initial = { bookPhase: 'collecting', activeBookNumber: '', bookStep: 0, bookReactionsVisible: false };
   const leaving = fromSlide && fromSlide.type === 'book_card_module' && event.bookPhase !== 'collecting';
   const entering = toSlide.type === 'book_card_module';
@@ -1583,7 +1583,10 @@ function bookModuleNavigationStateV2_(event, fromSlide, toSlide) {
   if (event.bookModuleProgress) {
     try { saved = JSON.parse(event.bookModuleProgress) || {}; } catch (_) {}
   }
-  if (leaving) {
+  if (leaving && event.bookPhase === 'revealed') {
+    returnRevealedBookToQueueV2_(db, snapshot, event, fromSlide.id, event.activeBookNumber);
+    delete saved[fromSlide.id];
+  } else if (leaving) {
     saved[fromSlide.id] = {
       bookPhase: event.bookPhase, activeBookNumber: event.activeBookNumber,
       bookStep: event.bookStep, bookReactionsVisible: event.bookReactionsVisible
@@ -1592,7 +1595,21 @@ function bookModuleNavigationStateV2_(event, fromSlide, toSlide) {
   const resume = entering ? saved[toSlide.id] : null;
   if (resume) delete saved[toSlide.id];
   if (!leaving && !resume) return initial;
-  return Object.assign(initial, resume, { bookModuleProgress: Object.keys(saved).length ? JSON.stringify(saved) : '' });
+  // Recover visits already saved in the revealed phase by an earlier release.
+  if (resume && resume.bookPhase === 'revealed') {
+    returnRevealedBookToQueueV2_(db, snapshot, event, toSlide.id, resume.activeBookNumber);
+  } else if (resume) {
+    Object.assign(initial, resume);
+  }
+  return Object.assign(initial, { bookModuleProgress: Object.keys(saved).length ? JSON.stringify(saved) : '' });
+}
+
+function returnRevealedBookToQueueV2_(db, snapshot, event, moduleId, bookNumber) {
+  const index = snapshot.bookCards.findIndex(function(row) {
+    return bookCardRowMatchesModuleV2_(row, event, moduleId) &&
+      Number(row[1]) === Number(bookNumber) && row[13] === 'presenting';
+  });
+  if (index >= 0) updateBookCardStatusV2_(db, snapshot, index, 'submitted', moduleId);
 }
 
 function applyEventRuntimeToSnapshotV2_(snapshot, eventRowIndex, changes) {
@@ -2496,7 +2513,7 @@ function advanceBookPresentation(adminToken, eventId) {
         showResults: false,
         answersOpen: acceptsAnswersV2_(nextSlide.type),
         updatedAt: new Date()
-      }, bookModuleNavigationStateV2_(event, null, nextSlide));
+      }, prepareBookModuleNavigationV2_(db, snapshot, event, null, nextSlide));
     } else {
       changes = {
         bookPhase: 'collecting', activeBookNumber: '', bookStep: 0,
@@ -2645,14 +2662,14 @@ function findBookCardRowV2_(sheet, event, participantToken, moduleId) {
   return index + 2;
 }
 
-function updateBookCardStatusV2_(db, snapshot, index, status) {
+function updateBookCardStatusV2_(db, snapshot, index, status, moduleId) {
   const row = snapshot.bookCards[index].slice(0, V2_SHEETS.bookCards.length);
   row[13] = status;
   row[15] = new Date();
   const sheet = db.getSheetByName('BookCards');
   const event = readEventFromSnapshotV2_(snapshot, row[0]);
-  const context = requireBookFlowContextV2_(snapshot, event);
-  const sheetRow = findBookCardRowV2_(sheet, event, row[3], context.moduleId);
+  const bookModuleId = moduleId || requireBookFlowContextV2_(snapshot, event).moduleId;
+  const sheetRow = findBookCardRowV2_(sheet, event, row[3], bookModuleId);
   sheet.getRange(sheetRow, 1, 1, V2_SHEETS.bookCards.length).setValues([row]);
   snapshot.bookCards[index] = row;
 }
