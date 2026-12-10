@@ -853,7 +853,7 @@ const V2_SHEETS = Object.freeze({
 const V2_SCHEMA_VERSION = '17-book-module-progress';
 const V2_SCHEMA_VERSION_PROPERTY = 'KP_SCHEMA_VERSION';
 const V2_SUPPORTED_SLIDE_TYPES = Object.freeze([
-  'title', 'interstitial', 'single_choice', 'multiple_choice', 'free_text', 'image_choice',
+  'title', 'interstitial', 'full_image', 'single_choice', 'multiple_choice', 'free_text', 'image_choice',
   'visual_blitz', 'quiz_single', 'quiz_multiple', 'quiz_free_text', 'quiz_image_choice',
   'quiz_visual_blitz', 'quiz_results', 'book_card_module'
 ]);
@@ -3192,7 +3192,7 @@ function buildPresentationStateFromSnapshotV2_(snapshot, eventId, includeTextRes
     bookQuestions: slide.bookQuestions,
     hasPhoto: Boolean(slide.photoFileId),
     softPhotoEdges: Boolean(slide.softPhotoEdges),
-    hasBackground: Boolean(slide.backgroundFileId || effectiveEventBackgroundFileIdV2_(slides, slide)),
+    hasBackground: slide.type !== 'full_image' && Boolean(slide.backgroundFileId || effectiveEventBackgroundFileIdV2_(slides, slide)),
     hasAudio: supportsSlideAudioV2_(slide.type) && Boolean(slide.audioFileId),
     hasVideo: Boolean(slide.videoFileId),
     audioAvailable: audioAvailable,
@@ -3622,6 +3622,9 @@ function normalizeSlideDraftV2_(draft, previous, responseRows, event) {
     if (mainText.length > 2400) throw new Error('Сократите основной текст до 2400 символов.');
     if (commentText.length > 1200) throw new Error('Сократите комментарий до 1200 символов.');
   } else if (!title) throw new Error('Введите вопрос или заголовок.');
+  if (type === 'full_image' && !payload.photoData && !(previous && previous.photoFileId && !payload.photoRemove)) {
+    throw new Error('Загрузите картинку для слайда.');
+  }
   if (title.length > 160) throw new Error('Сократите заголовок до 160 символов.');
   if (previous && previous.type !== type && responseRows.length) throw new Error('Нельзя менять тип слайда, пока у него есть ответы.');
   let config = {};
@@ -3844,7 +3847,7 @@ function requireSlideAllowedForEventV2_(event, type, existingSystemSlide) {
     if (event.mode === 'poll') return;
     throw new Error('Модуль «Книжная визитка» можно добавить только в мероприятие «Опрос».');
   }
-  if (type === 'title' || type === 'interstitial') return;
+  if (type === 'title' || type === 'interstitial' || type === 'full_image') return;
   if (type === 'quiz_results') {
     if (event.mode === 'quiz' && existingSystemSlide) return;
     throw new Error('Итоговый экран викторины создаётся автоматически.');
@@ -3953,6 +3956,12 @@ function buildSlideMediaResponseV2_(db, event, slideId, mode, knownAudioSourceId
     .sort(function(a, b) { return a.orderNo - b.orderNo; });
   const slide = slides.find(function(item) { return item.id === String(slideId || ''); });
   if (!slide) throw new Error('Слайд не найден.');
+  if (mode === 'join' && slide.type === 'full_image') {
+    // Use the same live state that tells the phone which slide to render.
+    const liveEvent = readEventFromSnapshotV2_(getLiveRuntimeSnapshotV2_(db, event.id), event.id);
+    if (liveEvent.status !== 'running' || liveEvent.activeSlideId !== slide.id) throw new Error('Этот слайд сейчас не открыт.');
+    return { slideId: slide.id, photo: fileDataUrlV2_(db, slide.photoFileId) };
+  }
   const backgroundFileId = effectiveEventBackgroundFileIdV2_(slides, slide);
   let audioSourceId = '';
   let audioContinuous = false;
@@ -4012,6 +4021,7 @@ function buildSlideMediaResponseV2_(db, event, slideId, mode, knownAudioSourceId
 }
 
 function effectiveEventBackgroundFileIdV2_(slides, slide) {
+  if (slide.type === 'full_image') return '';
   const titleSlide = slides.find(function(item) { return item.type === 'title'; });
   // У встроенной «Книжной визитки» может быть собственный титульный фон.
   // Если он задан, он важнее общего фона мероприятия только для этого модуля.

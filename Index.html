@@ -358,6 +358,11 @@
     .interstitial-media img, .interstitial-media video { display: block; width: auto; max-width: 100%; height: auto; max-height: 28vh; object-fit: contain; border-radius: 18px; background: rgba(255,255,255,.72); box-shadow: var(--shadow); }
     .interstitial-media.single-media img, .interstitial-media.single-media video { max-height: min(56vh, 580px); }
     .display .interstitial-layout { height: 100%; min-height: 0; overflow: hidden; }
+    .slide-picture-v2 { display: grid; place-items: center; min-width: 0; background: #fffdf9; }
+    .slide-picture-v2 img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+    #displayFullImageV2 { position: fixed; inset: 0; z-index: 20; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+    #participantSlidePictureV2 img { height: auto; max-height: 74vh; }
+    .slide-picture-preview-v2 { aspect-ratio: 16 / 9; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
     .display .quiz-leaderboard-wrap { height: 100%; min-height: 0; }
     .display .text-responses-board { align-content: center; min-height: 0; }
     .display .text-responses-board.responses-sparse .text-response { display: grid; place-items: center; min-height: clamp(82px, 11vh, 126px); padding: clamp(16px, 2vw, 28px); font-size: clamp(22px, 2.2vw, 32px); text-align: center; }
@@ -1033,6 +1038,7 @@
     function slideTypeLabel(type) {
       if (type === 'title') return 'Титульный слайд';
       if (type === 'interstitial') return 'Промежуточный слайд';
+      if (type === 'full_image') return 'Картинка на весь слайд';
       if (type === 'quiz_single') return 'Викторина — один правильный ответ';
       if (type === 'quiz_multiple') return 'Викторина — несколько правильных ответов';
       if (type === 'quiz_free_text') return 'Викторина — свободный ответ';
@@ -1319,6 +1325,9 @@
           card.innerHTML = `<div class="center"><div class="eyebrow">Вы подключены</div>
             <div id="participantSlideTitle" class="question">${escapeHtml(current.title)}</div>
             <p class="muted">Ожидайте следующий слайд — он откроется автоматически.</p></div>`;
+        } else if (current.type === 'full_image') {
+          card.innerHTML = `<div id="participantSlidePictureV2" class="slide-picture-v2">${slidePictureMarkupV2('')}</div>`;
+          loadParticipantSlidePictureV2(current.slideId);
         } else if (current.type === 'interstitial') {
           card.innerHTML = `<div class="center"><div class="eyebrow">Промежуточный слайд</div>
             <div class="question">Смотрите на общий экран</div>
@@ -1385,7 +1394,7 @@
       setText('participantSlideTitle', current.title);
       applyParticipantColorsV2(current);
       if (current.type === 'title') return;
-      if (current.type === 'interstitial') return;
+      if (current.type === 'interstitial' || current.type === 'full_image') return;
       if (current.type === 'text') {
         setText('participantSlideText', current.content);
         return;
@@ -1926,6 +1935,21 @@
         .finally(() => participantVisualMediaPromisesV2.delete(key));
       participantVisualMediaPromisesV2.set(key, pending);
       return pending;
+    }
+
+    function slidePictureMarkupV2(source, placeholder = 'Загружаю картинку…') {
+      return source
+        ? `<img src="${escapeHtml(source)}" alt="Изображение слайда">`
+        : `<p class="muted" role="status">${escapeHtml(placeholder)}</p>`;
+    }
+
+    async function loadParticipantSlidePictureV2(slideId) {
+      let photo = '';
+      try { ({ photo } = await fetchParticipantVisualMediaV2(slideId)); } catch (_) {}
+      const picture = document.getElementById('participantSlidePictureV2');
+      if (current?.slideId === slideId && picture) {
+        picture.innerHTML = slidePictureMarkupV2(photo, 'Не удалось загрузить картинку. Обновите страницу.');
+      }
     }
 
     function prefetchNextParticipantVisualMediaV2(state) {
@@ -3083,6 +3107,7 @@
             <label class="field"><span>Тип</span><select id="slideTypeV2" ${resultSlide ? 'disabled' : ''}>
               ${resultSlide ? '<option value="quiz_results">Итоговый экран викторины</option>' : `<option value="title" ${anotherTitleExists ? 'disabled' : ''}>Титульный</option>
               <option value="interstitial">Промежуточный слайд</option>
+              <option value="full_image">Картинка на весь слайд</option>
               ${data.event.mode === 'quiz'
                 ? '<option value="quiz_single">Викторина — один правильный ответ</option><option value="quiz_image_choice">Викторина — выбор картинки</option><option value="quiz_visual_blitz">Викторина — визуальный блиц</option><option value="quiz_multiple">Викторина — несколько правильных ответов</option><option value="quiz_free_text">Викторина — свободный ответ</option>'
                 : '<option value="single_choice">Один вариант ответа</option><option value="image_choice">Один вариант — картинки</option><option value="visual_blitz">Визуальный блиц</option><option value="multiple_choice">Несколько вариантов ответа</option><option value="free_text">Свободный ответ</option><option value="book_card_module">Модуль «Книжная визитка»</option>'}`}
@@ -3124,7 +3149,7 @@
               <span class="toggle-row"><span>Мягко выделять три самых популярных ответа</span><span class="toggle-control"><input id="highlightPopularV2" type="checkbox" ${slide.highlightPopular ? 'checked' : ''}><span class="toggle-track"></span></span></span>
               <small class="muted">После показа результатов три лидирующих варианта получат цветную подсветку и метки 1–2–3.</small>
             </label>
-            <section class="toggle-field">
+            <section id="slideTextColorsV2" class="toggle-field">
               <strong>Цвет текста</strong>
               <div class="color-settings">
                 <label class="color-setting"><span id="titleColorLabelV2">Название мероприятия</span><input id="titleColorV2" type="color" value="${normalizeClientColorV2(slide.titleColor, '#372c21')}"></label>
@@ -3135,10 +3160,10 @@
               <small class="muted">Общие цвета применятся после нажатия «Сохранить».</small>
             </section>
             <section id="slidePhotoFieldV2" class="toggle-field">
-              <strong>Фото для этого слайда</strong>
+              <strong id="slidePhotoLabelV2">Фото для этого слайда</strong>
               <input id="slidePhotoInputV2" type="file" accept="image/jpeg,image/png,image/webp">
-              <label class="toggle-row"><span>Мягко вписать изображение в фон слайда</span><span class="toggle-control"><input id="softPhotoEdgesV2" type="checkbox" ${slide.softPhotoEdges !== false ? 'checked' : ''}><span class="toggle-track"></span></span></label>
-              <small class="muted">Края фотографии плавно растворятся в фоне. Отключите, если важные детали находятся у самого края.</small>
+              <label id="slidePhotoEdgesFieldV2" class="toggle-row"><span>Мягко вписать изображение в фон слайда</span><span class="toggle-control"><input id="softPhotoEdgesV2" type="checkbox" ${slide.softPhotoEdges !== false ? 'checked' : ''}><span class="toggle-track"></span></span></label>
+              <small id="slidePhotoEdgesHelpV2" class="muted">Края фотографии плавно растворятся в фоне. Отключите, если важные детали находятся у самого края.</small>
               <div class="file-actions"><button id="removeSlidePhotoV2" class="btn secondary" type="button">Убрать фото</button><span id="slidePhotoNoteV2" class="file-note">${slide.hasPhoto ? 'Фото загружено' : 'Фото не выбрано'}</span></div>
               <img id="slidePhotoPreviewV2" class="media-preview" alt="Предпросмотр фото" hidden>
             </section>
@@ -3271,6 +3296,7 @@
       const visualBlitz = isVisualBlitzTypeV2(type);
       const quizResults = type === 'quiz_results';
       const interstitial = type === 'interstitial';
+      const fullImage = type === 'full_image';
       const bookCardTheme = Boolean(pageDataV2 && pageDataV2.event && pageDataV2.event.mode === 'book_card' && title);
       const canUseEventBookCount = type === 'single_choice' || type === 'multiple_choice';
       const canLimitSelections = type === 'multiple_choice' || type === 'quiz_multiple';
@@ -3284,6 +3310,12 @@
       document.getElementById('quizCorrectFieldV2').hidden = !quiz || quizText || imageChoice;
       document.getElementById('quizTextCorrectFieldV2').hidden = !quizText;
       document.getElementById('slidePhotoFieldV2').hidden = title || bookModule || quizResults || imageChoice;
+      document.getElementById('slideBackgroundFieldV2').hidden = fullImage;
+      document.getElementById('slideTextColorsV2').hidden = fullImage;
+      document.getElementById('slidePhotoEdgesFieldV2').hidden = fullImage;
+      document.getElementById('slidePhotoEdgesHelpV2').hidden = fullImage;
+      setText('slidePhotoLabelV2', fullImage ? 'Изображение на весь слайд' : 'Фото для этого слайда');
+      updatePhotoEdgePreviewV2();
       document.getElementById('slideMainTextFieldV2').hidden = !interstitial;
       document.getElementById('slideCommentTextFieldV2').hidden = !interstitial;
       document.getElementById('slideWelcomeFieldV2').hidden = !title && !bookModule;
@@ -3298,7 +3330,7 @@
       if (audioModeAll) audioModeAll.textContent = interstitial ? 'На этом и следующих слайдах' : (bookModule ? 'На всех экранах модуля' : 'На всех слайдах до итогов');
       document.getElementById('slidePositionFieldV2').hidden = title || quizResults;
       document.getElementById('applyBackgroundAllButtonV2').hidden = !title;
-      setText('slideTitleLabelV2', title ? 'Название мероприятия' : (bookModule ? 'Название модуля' : (interstitial ? 'Заголовок' : (quizResults ? 'Заголовок итогов' : 'Вопрос'))));
+      setText('slideTitleLabelV2', fullImage ? 'Название в списке слайдов' : (title ? 'Название мероприятия' : (bookModule ? 'Название модуля' : (interstitial ? 'Заголовок' : (quizResults ? 'Заголовок итогов' : 'Вопрос')))));
       document.getElementById('slideTitleLabelV2').classList.toggle('required', !interstitial);
       setText('titleColorLabelV2', interstitial || bookModule ? 'Заголовок' : 'Название мероприятия');
       setText('questionColorLabelV2', bookCardTheme || bookModule ? 'Вопросы книжной визитки' : (interstitial ? 'Основной текст' : 'Вопрос'));
@@ -3418,6 +3450,7 @@
     function slideDefaultsV2(type) {
       if (type === 'title') return { title: pageDataV2.event.title || 'Название мероприятия', options: [] };
       if (type === 'interstitial') return { title: '', options: [] };
+      if (type === 'full_image') return { title: 'Картинка', options: [] };
       if (type === 'book_card_module') return { title: 'Книжная визитка', options: [] };
       if (type === 'free_text' || type === 'quiz_free_text') return { title: 'Новый вопрос со свободным ответом', options: [] };
       if (isVisualBlitzTypeV2(type)) return { title: 'Найдите нужные изображения', options: [] };
@@ -3575,14 +3608,14 @@
         titleColor: normalizeClientColorV2(document.getElementById('titleColorV2').value, '#372c21'),
         questionColor: normalizeClientColorV2(document.getElementById('questionColorV2').value, '#372c21'),
         answerColor: normalizeClientColorV2(document.getElementById('answerColorV2').value, '#372c21'),
-        applyColorsAll: applyColorsAllV2,
+        applyColorsAll: type !== 'full_image' && applyColorsAllV2,
         positionAfterId: type === 'title' || type === 'quiz_results' ? '' : document.getElementById('slidePositionV2').value,
         photoData: type === 'title' || type === 'book_card_module' || type === 'quiz_results' ? '' : slidePhotoDataV2,
         photoRemove: type === 'title' || type === 'book_card_module' || type === 'quiz_results' || slidePhotoRemoveV2,
         softPhotoEdges: type !== 'title' && type !== 'book_card_module' && type !== 'quiz_results' && !isImageChoiceTypeV2(type)
           ? document.getElementById('softPhotoEdgesV2').checked : true,
-        backgroundData: slideBackgroundDataV2,
-        backgroundRemove: slideBackgroundRemoveV2,
+        backgroundData: type === 'full_image' ? '' : slideBackgroundDataV2,
+        backgroundRemove: type !== 'full_image' && slideBackgroundRemoveV2,
         backgroundDisabled: type === 'title' ? false : slideBackgroundDisabledV2,
         applyBackgroundAll: type === 'title' && applyBackgroundAllV2,
         audioData: supportsSlideAudioClientV2(type) ? slideAudioDataV2 : '',
@@ -3596,7 +3629,8 @@
       const file = event.target.files && event.target.files[0];
       if (!file) return;
       try {
-        const data = await compressImageV2(file);
+        const fullImage = role === 'photo' && document.getElementById('slideTypeV2').value === 'full_image';
+        const data = fullImage ? await compressImageV2(file, 1920, 1920) : await compressImageV2(file);
         if (role === 'photo') {
           slidePhotoDataV2 = data;
           slidePhotoRemoveV2 = false;
@@ -3628,7 +3662,7 @@
     function updatePhotoEdgePreviewV2() {
       const preview = document.getElementById('slidePhotoPreviewV2');
       const control = document.getElementById('softPhotoEdgesV2');
-      if (preview && control) preview.classList.toggle('soft-photo-edges', control.checked);
+      if (preview && control) preview.classList.toggle('soft-photo-edges', control.checked && document.getElementById('slideTypeV2').value !== 'full_image');
     }
 
     function removeSlideBackgroundV2() {
@@ -3813,6 +3847,10 @@
         if (previewTitle) previewTitle.style.color = draft.titleColor;
         const previewQr = document.getElementById('titlePreviewQrV2');
         if (previewQr && pageDataV2.links && pageDataV2.links.participant) paintDynamicQrV2(previewQr, pageDataV2.links.participant);
+      } else if (draft.type === 'full_image') {
+        const photo = document.getElementById('slidePhotoPreviewV2');
+        const source = draft.photoRemove ? '' : (draft.photoData || (!photo.hidden ? photo.src : ''));
+        preview.innerHTML = `<div class="slide-picture-v2 slide-picture-preview-v2">${slidePictureMarkupV2(source, 'Выберите изображение для слайда.')}</div>`;
       } else if (draft.type === 'interstitial') {
         const photoPreview = document.getElementById('slidePhotoPreviewV2');
         const videoPreview = document.getElementById('slideVideoPreviewV2');
@@ -4494,7 +4532,7 @@
         qrPanel.parentElement.style.gridTemplateColumns = state.type === 'title' ? '' : '1fr';
       }
       const resultsButton = document.getElementById('showResultsV2');
-      if (resultsButton) resultsButton.hidden = state.type === 'title' || state.type === 'interstitial' || state.type === 'quiz_results';
+      if (resultsButton) resultsButton.hidden = state.type === 'title' || state.type === 'interstitial' || state.type === 'full_image' || state.type === 'quiz_results';
       const musicButton = document.getElementById('toggleMusicV2');
       if (musicButton) {
         musicButton.textContent = state.musicEnabled ? 'Выключить музыку' : 'Включить музыку';
@@ -4529,6 +4567,8 @@
         if (title) title.style.color = normalizeClientColorV2(state.titleColor, '#372c21');
       } else if (state.type === 'interstitial') {
         content.innerHTML = interstitialMarkupV2(state, '', '', true);
+      } else if (state.type === 'full_image') {
+        content.innerHTML = `<div class="eyebrow">Картинка на весь слайд</div><h2>${escapeHtml(state.title)}</h2>`;
       } else if (state.type === 'free_text') {
         content.innerHTML = `<div class="question">${escapeHtml(state.title)}</div><div id="runTextResponses" class="text-responses"></div>`;
         if (state.showResults) renderTextResponses('runTextResponses', state.textResponses, false, state.answerColor);
@@ -4899,6 +4939,7 @@
               </div>
             </aside></div></section>
           </div>
+        <div id="displayFullImageV2" class="slide-picture-v2" hidden></div>
         <div id="displayReconnectQrOverlayV2" class="display-reconnect-qr-overlay" hidden>
           <div class="display-reconnect-qr-card">
             <div id="displayReconnectQrV2" class="display-reconnect-qr-code" aria-label="QR-код для повторного входа"></div>
@@ -5035,6 +5076,9 @@
       updateReconnectQrOverlayV2(state);
       const waiting = document.getElementById('smartBoardWaitingV2');
       const live = document.getElementById('smartBoardLiveV2');
+      const picture = document.getElementById('displayFullImageV2');
+      const fullImage = !state.waiting && state.type === 'full_image';
+      picture.hidden = !fullImage;
       if (state.waiting) {
         clearDisplayContinuousAudioCacheV2();
         stopDisplayAudioV2();
@@ -5047,7 +5091,7 @@
       }
       displayWasRunning = true;
       waiting.hidden = true;
-      live.hidden = false;
+      live.hidden = fullImage;
       if (isBookStateV2(state)) {
         updateBookDisplayV2(state);
         return;
@@ -5073,7 +5117,8 @@
       if (displayRenderedSlideId !== state.slideId) {
         const content = document.getElementById('displayContent');
         displayOptionImagesV2 = [];
-        if (state.type === 'quiz_results') content.innerHTML = '<div id="displayQuizLeaderboardV2"></div>';
+        if (fullImage) picture.innerHTML = slidePictureMarkupV2('');
+        else if (state.type === 'quiz_results') content.innerHTML = '<div id="displayQuizLeaderboardV2"></div>';
         else if (state.type === 'title') content.innerHTML = `<div class="display-title-copy"><div><h1>${escapeHtml(state.eventTitle)}</h1><p class="display-welcome">${escapeHtml(state.welcomeText || 'Добро пожаловать!')}</p></div></div>`;
         else if (state.type === 'interstitial') content.innerHTML = '<div id="displayInterstitialV2"></div>';
         else if (state.type === 'free_text') content.innerHTML = '<div id="displaySlideTitle" class="question"></div><div id="displayWaiting" class="center"></div><div id="displayTextResponses" class="text-responses" hidden></div>';
@@ -5085,6 +5130,7 @@
       } else if (musicChanged) {
         syncDisplayAudioCommandV2(state);
       }
+      if (fullImage) return;
       if (state.type === 'quiz_results') {
         const leaderboard = document.getElementById('displayQuizLeaderboardV2');
         if (leaderboard) {
@@ -5576,7 +5622,9 @@
           prefetchNextDisplayMediaV2(current || state);
           return;
         }
-        if (media.photo && !interstitial && !bookCardMode) {
+        if (state.type === 'full_image') {
+          document.getElementById('displayFullImageV2').innerHTML = slidePictureMarkupV2(media.photo, 'Не удалось загрузить картинку. Обновите страницу.');
+        } else if (media.photo && !interstitial && !bookCardMode) {
           const photo = document.getElementById('displayPhotoV2');
           if (photo) {
             photo.src = media.photo;
@@ -5590,7 +5638,13 @@
         prefetchNextDisplayMediaV2(current || state);
         scheduleDisplayFitV2();
       } catch (_) {
-        if (request !== displayMediaRequestV2 || !current || current.slideId !== state.slideId || displayMediaRetryCountV2 >= 2) return;
+        if (request !== displayMediaRequestV2 || !current || current.slideId !== state.slideId) return;
+        if (displayMediaRetryCountV2 >= 2) {
+          if (state.type === 'full_image') {
+            document.getElementById('displayFullImageV2').innerHTML = slidePictureMarkupV2('', 'Не удалось загрузить картинку. Обновите страницу.');
+          }
+          return;
+        }
         displayMediaRetryCountV2 += 1;
         const retryDelay = 600 * displayMediaRetryCountV2;
         setTimeout(() => {
