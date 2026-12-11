@@ -1251,7 +1251,7 @@
     }
 
     function renderParticipant(initialData) {
-      if (isBookStateV2(current)) {
+      if (isBookStateV2(current) || initialData?.bookRoleRegistration) {
         renderBookParticipantV2(initialData || { participantNumber, state: current });
         return;
       }
@@ -1302,7 +1302,7 @@
       participantNumber = data.participantNumber;
       participantNameV2 = data.participantName || participantNameV2 || `Участник №${participantNumber}`;
       current = data.state;
-      if (isBookStateV2(current)) {
+      if (isBookStateV2(current) || data.bookRoleRegistration) {
         renderBookParticipantV2(data);
         return;
       }
@@ -1418,7 +1418,9 @@
       }
       const choices = document.querySelector('.choices');
       const shownOptions = Array.from(document.querySelectorAll('input[name="answer"]')).map(input => input.value);
-      if (choices && JSON.stringify(shownOptions) !== JSON.stringify(current.options)) {
+      const shownOwnBook = choices?.querySelector('[data-excluded-own-book]')?.value || '';
+      if (choices && (JSON.stringify(shownOptions) !== JSON.stringify(current.options) ||
+        shownOwnBook !== String(current.options.includes(String(current.excludedBookNumber)) ? current.excludedBookNumber : ''))) {
         choices.innerHTML = choicesMarkup(current.options, current.type, current.excludedBookNumber);
         participantChoiceDirty = false;
         applyParticipantColorsV2(current);
@@ -1434,8 +1436,12 @@
       const disabled = current.status !== 'open' || participantAnswerSubmitted;
       updateParticipantSelectionLimitV2();
       const submit = document.getElementById('submitButton');
-      if (submit) submit.disabled = disabled;
+      const noOtherBooks = current.useEventBookCount && current.options.length === 1 &&
+        current.options[0] === String(current.excludedBookNumber);
+      if (submit) submit.disabled = disabled || noOtherBooks;
       if (participantAnswerSubmitted) setText('participantMessage', 'Ответ принят.');
+      else if (current.emptyBookVote) setText('participantMessage', 'В этом голосовании нет книг. Следующий слайд откроется автоматически.');
+      else if (noOtherBooks) setText('participantMessage', 'На этом слайде можно голосовать только за книги других участников.');
       if (isVisualBlitzTypeV2(current.type)) renderParticipantVisualImagesV2(current, data.quizFeedback);
       const results = document.getElementById('participantResults');
       if (results) {
@@ -1481,17 +1487,21 @@
       const card = data.bookCard || null;
       const role = data.bookParticipationRole || '';
       const occupied = data.occupiedBookNumbers || [];
-      const key = [current.bookViewKey || '', participantNumber, Boolean(data.isActiveBookOwner), card ? `${card.bookNumber}-${card.status}-${String(card.updatedAt || '')}` : 'new', role, occupied.join(','), bookRoleDraftStepV2, bookRoleDraftNumberV2, data.reaction || ''].join('|');
+      const registration = Boolean(data.bookRoleRegistration);
+      const key = [current.bookViewKey || current.slideId, registration, participantNumber, Boolean(data.isActiveBookOwner), card ? `${card.bookNumber}-${card.status}-${String(card.updatedAt || '')}` : 'new', role, occupied.join(','), bookRoleDraftStepV2, bookRoleDraftNumberV2, data.reaction || ''].join('|');
       if (bookParticipantViewKeyV2 === key && document.querySelector('.book-card-form, .book-role-grid, .book-status-card')) return;
       bookParticipantViewKeyV2 = key;
       const phase = current.bookPhase;
       let body = '';
-      if (phase === 'collecting') {
+      if (registration || phase === 'collecting') {
         if (!role) {
           if (bookRoleDraftStepV2 === 'number') body = bookNumberPickerMarkupV2(occupied, data.bookNumberLimit || 15);
           else if (bookRoleDraftStepV2 === 'number_confirm') body = bookNumberConfirmMarkupV2(bookRoleDraftNumberV2);
           else if (bookRoleDraftStepV2 === 'listener_confirm') body = bookListenerConfirmMarkupV2();
           else body = bookRoleChoiceMarkupV2();
+        } else if (registration) {
+          const confirmation = role === 'listener' ? 'Вы участвуете как слушатель' : `Ваш номер книги — ${Number(card.bookNumber)}`;
+          body = `<div class="book-status-card"><div class="eyebrow">Вы подключены</div><h1>${confirmation}</h1><p class="muted">Первый вопрос откроется автоматически.</p></div>`;
         } else if (role === 'listener') {
           body = `<div class="book-status-card"><div class="eyebrow">Книжная визитка</div><h1>${data.joinedAsLateListener ? 'Вы присоединились как слушатель' : 'Вы участвуете как слушатель'}</h1><p class="muted">Смотрите представления на большом экране. После раскрытия каждой книги здесь появится возможность оставить реакцию.</p></div>`;
         } else {
@@ -1513,7 +1523,7 @@
           : 'Смотрите на общий экран и попробуйте угадать книгу.';
         body = `<div class="book-status-card"><div class="eyebrow">Книга №${Number(current.activeBookNumber || 0)}</div><h1>${escapeHtml(ownerText)}</h1><p class="muted">Название и автор откроются только в финале представления.</p></div>`;
       }
-      pageShellV2(`${topV2('Книжная визитка', current.eventTitle || 'Книжный пульт')}
+      pageShellV2(`${topV2(registration ? 'Подключение' : 'Книжная визитка', current.eventTitle || 'Книжный пульт')}
         ${Number(participantNumber) > 0 ? `<div class="book-participant-number-v2" id="bookParticipantNumberV2"><span class="status">Ваш номер участника — ${Number(participantNumber)}</span></div>` : ''}
         <section class="card">${body}<div id="bookParticipantMessageV2" class="message"></div></section>`);
       const form = document.getElementById('bookCardFormV2');
@@ -1576,17 +1586,18 @@
     }
 
     async function confirmBookParticipationRoleV2(role, number) {
-      document.querySelectorAll('button').forEach(button => button.disabled = true);
+      const buttons = Array.from(document.querySelectorAll('button:not(:disabled)'));
+      buttons.forEach(button => button.disabled = true);
       pausePollingForActionV2();
       try {
         const data = await callRuntimeV2('chooseBookParticipationRole', CONFIG.eventId, CONFIG.token, participantToken, role, role === 'presenter' ? number : '');
         bookRoleDraftStepV2 = '';
         bookRoleDraftNumberV2 = 0;
         bookParticipantViewKeyV2 = '';
-        renderBookParticipantV2(data);
+        updateParticipant(data);
       } catch (error) {
         setText('bookParticipantMessageV2', error.message);
-        document.querySelectorAll('button').forEach(button => button.disabled = false);
+        buttons.forEach(button => button.disabled = false);
       } finally { resumePollingAfterActionV2(); }
     }
 
@@ -2875,7 +2886,9 @@
           <form id="eventForm" class="form-stack" style="margin-top:18px">
             <label class="field"><span class="required">Название</span><input id="eventTitle" maxlength="160" value="${escapeHtml(event.title)}" ${locked ? 'disabled' : ''}></label>
             <label class="field"><span class="required">Дата</span><input id="eventDate" type="date" value="${escapeHtml(event.date)}" ${locked ? 'disabled' : ''}></label>
-            <label class="field"><span class="required">Количество книг</span><input id="eventBookCount" type="number" min="1" max="15" value="${Number(event.bookCount || 15)}" ${bookCountLocked ? 'disabled' : ''}><small class="muted">От 1 до 15. Менять можно до начала заполнения. Если поле заблокировано, сначала очистите результаты мероприятия.</small></label>
+            ${event.mode === 'poll' ? `<label class="toggle-field"><span class="toggle-row"><span>Считать книги автоматически</span><span class="toggle-control"><input id="eventAutoBookVotingV2" type="checkbox" ${event.autoBookVoting ? 'checked' : ''} ${locked ? 'disabled' : ''}><span class="toggle-track"></span></span></span>
+              <small class="muted">Гости подтверждают выданные номера при входе. В первом книжном голосовании появятся подтверждённые книги, после визиток — представленные. Работает на слайдах, где включён выбор по номерам книг.</small></label>` : ''}
+            <label class="field" id="eventBookCountFieldV2" ${event.autoBookVoting ? 'hidden' : ''}><span class="required">Количество книг</span><input id="eventBookCount" type="number" min="1" max="15" value="${Number(event.bookCount || 15)}" ${bookCountLocked ? 'disabled' : ''}><small class="muted">От 1 до 15. Менять можно до начала заполнения. Если поле заблокировано, сначала очистите результаты мероприятия.</small></label>
             <label class="field"><span class="required">Описание</span><textarea id="eventDescription" maxlength="2000" ${locked ? 'disabled' : ''}>${escapeHtml(event.description)}</textarea></label>
             ${locked ? '' : '<div class="actions"><button class="btn" type="submit">Сохранить изменения</button></div>'}
             <div id="eventMessage" class="message"></div>
@@ -2899,6 +2912,9 @@
         </section>`);
       if (!locked) {
         document.getElementById('eventForm').addEventListener('submit', saveEventFromPageV2);
+        document.getElementById('eventAutoBookVotingV2')?.addEventListener('change', event => {
+          document.getElementById('eventBookCountFieldV2').hidden = event.currentTarget.checked;
+        });
         document.getElementById('startEventButton').addEventListener('click', startEventFromPageV2);
         const resetResultsButton = document.getElementById('resetEventResultsV2');
         if (resetResultsButton) resetResultsButton.addEventListener('click', resetEventResultsFromEditorV2);
@@ -2984,6 +3000,7 @@
           title: document.getElementById('eventTitle').value,
           date: document.getElementById('eventDate').value,
           bookCount: document.getElementById('eventBookCount').value,
+          autoBookVoting: Boolean(document.getElementById('eventAutoBookVotingV2')?.checked),
           description: document.getElementById('eventDescription').value
         });
         pageDataV2.event = updated;
@@ -3124,7 +3141,7 @@
             </section>
             <label id="useEventBookCountFieldV2" class="toggle-field" hidden>
               <span class="toggle-row"><span>Номера книг — брать из настроек мероприятия</span><span class="toggle-control"><input id="useEventBookCountV2" type="checkbox" ${slide.useEventBookCount ? 'checked' : ''}><span class="toggle-track"></span></span></span>
-              <small class="muted">При изменении количества книг варианты этого слайда автоматически станут от 1 до заданного числа.</small>
+              <small class="muted">${data.event.autoBookVoting ? 'Список номеров будет составлен при открытии голосования.' : 'При изменении количества книг варианты этого слайда автоматически станут от 1 до заданного числа.'}</small>
             </label>
             <label id="excludeOwnBookFieldV2" class="toggle-field" hidden>
               <span class="toggle-row"><span>Не разрешать участнику выбирать свою книгу</span><span class="toggle-control"><input id="excludeOwnBookV2" type="checkbox" ${slide.excludeOwnBook ? 'checked' : ''}><span class="toggle-track"></span></span></span>
@@ -3381,6 +3398,7 @@
       const bound = eligible && toggle.checked;
       if (bound) options.value = eventBookOptionsClientV2().join('\n');
       options.disabled = bound;
+      options.hidden = bound && Boolean(pageDataV2?.event?.autoBookVoting);
       const excludeField = document.getElementById('excludeOwnBookFieldV2');
       const excludeToggle = document.getElementById('excludeOwnBookV2');
       if (excludeField) excludeField.hidden = !bound;
@@ -4181,7 +4199,7 @@
         const state = await callRuntimeV2('setBookParticipantRole', CONFIG.key, CONFIG.eventId, participant, role, number);
         bookRoleDraftsV2.delete(participant);
         setText('conductMessage', 'Роль участника обновлена.');
-        updateBookConductV2(state);
+        applyConductStateV2(state);
       } catch (error) {
         setText('conductMessage', error.message);
         button.disabled = false;
@@ -4532,7 +4550,7 @@
         qrPanel.parentElement.style.gridTemplateColumns = state.type === 'title' ? '' : '1fr';
       }
       const resultsButton = document.getElementById('showResultsV2');
-      if (resultsButton) resultsButton.hidden = state.type === 'title' || state.type === 'interstitial' || state.type === 'full_image' || state.type === 'quiz_results';
+      if (resultsButton) resultsButton.hidden = state.type === 'title' || state.type === 'interstitial' || state.type === 'full_image' || state.type === 'quiz_results' || state.emptyBookVote;
       const musicButton = document.getElementById('toggleMusicV2');
       if (musicButton) {
         musicButton.textContent = state.musicEnabled ? 'Выключить музыку' : 'Включить музыку';
@@ -4562,13 +4580,24 @@
         content.innerHTML = quizLeaderboardMarkupV2(state.leaderboard || [], false, state.quizResultView, state.title, state.questionColor);
         requestAnimationFrame(() => fitQuizLeaderboardNamesV2(content));
       } else if (state.type === 'title') {
-        content.innerHTML = `<div class="center"><div class="eyebrow">Титульный слайд</div><h1>${escapeHtml(state.eventTitle)}</h1><p class="display-welcome">${escapeHtml(state.welcomeText || 'Добро пожаловать!')}</p><p class="muted">Подключилось участников: ${Number(state.participantCount)}</p></div>`;
+        const people = state.bookParticipants || [];
+        const focusInsideRoles = state.bookRegistrationOpen && content.contains(document.activeElement) &&
+          document.activeElement.matches('[data-book-role-select]');
+        if (!focusInsideRoles) {
+          if (state.bookRegistrationOpen) syncBookRoleDraftsV2(people);
+          const roles = state.bookRegistrationOpen ? `<section class="book-role-section"><h2>Подтверждено книг: ${(state.occupiedBookNumbers || []).length}</h2><p class="muted">После открытия голосования список номеров сохранится.</p>
+            <div class="book-role-admin-grid">${people.length ? people.map(person => bookAdminRoleControlV2(person, state)).join('') : '<p class="muted">Участники ещё не подключились.</p>'}</div></section>` : '';
+          content.innerHTML = `<div class="center"><div class="eyebrow">Титульный слайд</div><h1>${escapeHtml(state.eventTitle)}</h1><p class="display-welcome">${escapeHtml(state.welcomeText || 'Добро пожаловать!')}</p><p class="muted">Подключилось участников: ${Number(state.participantCount)}</p></div>${roles}`;
+          if (state.bookRegistrationOpen) bindBookRoleDraftControlsV2(content);
+        }
         const title = content.querySelector('h1');
         if (title) title.style.color = normalizeClientColorV2(state.titleColor, '#372c21');
       } else if (state.type === 'interstitial') {
         content.innerHTML = interstitialMarkupV2(state, '', '', true);
       } else if (state.type === 'full_image') {
         content.innerHTML = `<div class="eyebrow">Картинка на весь слайд</div><h2>${escapeHtml(state.title)}</h2>`;
+      } else if (state.emptyBookVote) {
+        content.innerHTML = `<div class="question">${escapeHtml(state.title)}</div><p class="muted center">Для этого голосования нет книг. Можно перейти к следующему слайду.</p>`;
       } else if (state.type === 'free_text') {
         content.innerHTML = `<div class="question">${escapeHtml(state.title)}</div><div id="runTextResponses" class="text-responses"></div>`;
         if (state.showResults) renderTextResponses('runTextResponses', state.textResponses, false, state.answerColor);
@@ -5189,7 +5218,9 @@
       const options = document.getElementById('displayOptionsV2');
       if (options) {
         options.hidden = state.showResults;
-        if (!state.showResults) options.innerHTML = displayOptionsMarkupV2(state.options, state.answerColor, state.useEventBookCount);
+        if (!state.showResults) options.innerHTML = state.emptyBookVote
+          ? '<p class="muted center">Для этого голосования нет книг.</p>'
+          : displayOptionsMarkupV2(state.options, state.answerColor, state.useEventBookCount);
       }
       document.getElementById('displayBars').hidden = !state.showResults;
       if (state.showResults) drawBars('displayBars', state, true);
