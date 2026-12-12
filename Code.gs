@@ -838,7 +838,7 @@ const V2_SHEETS = Object.freeze({
     'event_id', 'participant_id', 'participant_token', 'joined_at', 'participant_name',
     'device_key', 'device_label', 'last_seen_at'
   ],
-  responses: ['event_id', 'slide_id', 'participant_id', 'answer', 'submitted_at', 'updated_at'],
+  responses: ['event_id', 'slide_id', 'participant_id', 'answer', 'submitted_at', 'updated_at', 'other_answer_json'],
   media: ['media_id', 'event_id', 'slide_id', 'role', 'mime_type', 'part_no', 'data_chunk', 'created_at'],
   bookCards: [
     'event_id', 'book_number', 'participant_id', 'participant_token', 'participant_name',
@@ -850,7 +850,7 @@ const V2_SHEETS = Object.freeze({
   bookReactions: ['event_id', 'book_number', 'participant_id', 'reaction', 'submitted_at', 'module_slide_id']
 });
 
-const V2_SCHEMA_VERSION = '18-auto-book-voting';
+const V2_SCHEMA_VERSION = '19-other-answer-text';
 const V2_SCHEMA_VERSION_PROPERTY = 'KP_SCHEMA_VERSION';
 const V2_SUPPORTED_SLIDE_TYPES = Object.freeze([
   'title', 'interstitial', 'full_image', 'single_choice', 'multiple_choice', 'free_text', 'image_choice',
@@ -1973,7 +1973,7 @@ function mergeParticipantConnections(adminToken, eventId, sourceParticipantNumbe
   });
 }
 
-function submitAnswer(eventId, joinToken, participantToken, answer, expectedSlideId) {
+function submitAnswer(eventId, joinToken, participantToken, answer, expectedSlideId, otherAnswer) {
   const db = ensureStoreV2_();
   const saved = withRuntimeLockV2_(function() {
     const snapshot = getLiveRuntimeSnapshotV2_(db, eventId);
@@ -1993,13 +1993,20 @@ function submitAnswer(eventId, joinToken, participantToken, answer, expectedSlid
     if (!participant) throw new Error('Участник не найден. Откройте ссылку заново.');
     assertParticipantBookChoiceAllowedV2_(snapshot, event, slides, slide, participant.number, answer);
     const bookOptions = frozenBookVoteOptionsV2_(event, slide);
-    const storedAnswer = normalizeSubmittedAnswerV2_(answer, bookOptions ? Object.assign({}, slide, { options: bookOptions }) : slide);
+    const activeSlide = bookOptions ? Object.assign({}, slide, { options: bookOptions }) : slide;
+    const storedAnswer = normalizeSubmittedAnswerV2_(answer, activeSlide);
     const existingResponse = snapshot.responses.find(function(row) {
       return row[0] === event.id && row[1] === slide.id && Number(row[2]) === participant.number;
     });
     if (!existingResponse) {
+      const otherOption = otherAnswerOptionV2_(activeSlide.type, activeSlide.options);
+      const choseOther = otherOption && parseResponseAnswerV2_(storedAnswer, activeSlide.type).indexOf(otherOption) !== -1;
+      const text = choseOther ? cleanTextV2_(otherAnswer) : '';
+      if (choseOther && !text) throw new Error('Впишите свой вариант или снимите отметку «Другое».');
+      if (text.length > 200) throw new Error('Сократите свой вариант до 200 символов.');
       const now = new Date();
-      const responseRow = [event.id, slide.id, participant.number, storedAnswer, now, now];
+      // Quoted JSON keeps user text literal even when it begins with "=" in Sheets.
+      const responseRow = [event.id, slide.id, participant.number, storedAnswer, now, now, text ? JSON.stringify(text) : ''];
       db.getSheetByName('Responses').appendRow(responseRow);
       snapshot.responses.push(responseRow);
       cacheLiveRuntimeSnapshotV2_(snapshot, event.id, true);
@@ -3013,6 +3020,14 @@ function buildConductStateV2_(db, eventId, preparedSnapshot) {
   const snapshot = preparedSnapshot || getLiveRuntimeSnapshotV2_(db, eventId);
   const slides = listSlidesFromSnapshotV2_(snapshot, eventId);
   const state = buildPresentationStateFromSnapshotV2_(snapshot, eventId, true, slides);
+  if (state.otherOption && state.showResults) {
+    state.otherResponses = snapshot.responses.filter(function(row) {
+      return row[0] === eventId && row[1] === state.slideId && row[6] &&
+        parseResponseAnswerV2_(row[3], state.type).indexOf(state.otherOption) !== -1;
+    }).map(function(row) {
+      return { answer: readOtherAnswerV2_(row[6]) };
+    }).filter(function(response) { return Boolean(response.answer); });
+  }
   state.slides = slides.map(function(slide) {
     return { id: slide.id, orderNo: slide.orderNo, type: slide.type, title: slide.title };
   });
@@ -3149,7 +3164,7 @@ function findResponseFromSnapshotV2_(snapshot, eventId, participantNumber, slide
   const row = snapshot.responses.find(function(item) {
     return item[0] === eventId && item[1] === slideId && Number(item[2]) === participantNumber;
   });
-  return row ? { answer: String(row[3]), submittedAt: row[4] } : null;
+  return row ? { answer: String(row[3]), submittedAt: row[4], otherAnswer: readOtherAnswerV2_(row[6]) } : null;
 }
 
 function listSlidesFromSnapshotV2_(snapshot, eventId) {
@@ -3239,6 +3254,7 @@ function buildPresentationStateFromSnapshotV2_(snapshot, eventId, includeTextRes
     mainText: slide.mainText,
     commentText: slide.commentText,
     options: options,
+    otherOption: otherAnswerOptionV2_(slide.type, options),
     maxSelections: bookVoteOptions ? normalizeStoredMaxSelectionsV2_(slide.maxSelections, options.length, slide.type) : slide.maxSelections,
     emptyBookVote: Boolean(bookVoteOptions && !bookVoteOptions.length),
     optionExplanations: slide.optionExplanations,
@@ -3952,6 +3968,19 @@ function parseResponseAnswerV2_(stored, type) {
   return Array.isArray(values) ? values.map(String).filter(Boolean) : [];
 }
 
+function otherAnswerOptionV2_(type, options) {
+  if (['single_choice', 'multiple_choice', 'quiz_single', 'quiz_multiple'].indexOf(type) === -1) return '';
+  return options.find(function(option) { return /^другое(?:$|\s*[-–—:;,.!?(])/i.test(option); }) || '';
+}
+
+function readOtherAnswerV2_(stored) {
+  if (!stored) return '';
+  try {
+    const text = JSON.parse(String(stored));
+    return typeof text === 'string' ? text : '';
+  } catch (_) { return ''; }
+}
+
 function normalizeSubmittedAnswerV2_(answer, slide) {
   if (slide.type === 'free_text' || slide.type === 'quiz_free_text') {
     const text = String(answer || '').trim();
@@ -4403,6 +4432,7 @@ function participantPayloadFromSnapshotV2_(snapshot, event, number, token, name)
     participantName: participant.name,
     participantToken: token,
     answer: response ? responseAnswerForClientV2_(response.answer, state.type) : emptyAnswerForTypeV2_(state.type),
+    otherAnswer: response ? response.otherAnswer : '',
     answered: Boolean(response),
     quizFeedback: quizParticipantFeedbackV2_(snapshot, event, state, participant, response),
     state: state
@@ -4579,8 +4609,10 @@ function ensureStoreV2_() {
       const repeated = SpreadsheetApp.openById(repeatedId);
       const previousVersion = properties.getProperty(V2_SCHEMA_VERSION_PROPERTY);
       if (previousVersion !== V2_SCHEMA_VERSION) {
-        if (previousVersion === '17-book-module-progress') writeHeaderV2_(repeated.getSheetByName('Events'), V2_SHEETS.events);
-        else migrateStoreV2_(repeated);
+        if (previousVersion === '17-book-module-progress' || previousVersion === '18-auto-book-voting') {
+          if (previousVersion === '17-book-module-progress') writeHeaderV2_(repeated.getSheetByName('Events'), V2_SHEETS.events);
+          writeHeaderV2_(repeated.getSheetByName('Responses'), V2_SHEETS.responses);
+        } else migrateStoreV2_(repeated);
         properties.setProperty(V2_SCHEMA_VERSION_PROPERTY, V2_SCHEMA_VERSION);
       }
       return repeated;

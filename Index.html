@@ -254,6 +254,7 @@
     .participant-connections-v2 summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; cursor: pointer; font-weight: 900; }
     .participant-connections-v2 summary::-webkit-details-marker { display: none; }
     .participant-connections-list-v2 { display: grid; gap: 9px; padding: 0 14px 14px; }
+    #runOtherResponsesV2 { max-height: min(280px, 42vh); overflow: auto; margin: 0; padding: 0 14px 14px; }
     .participant-connection-row-v2 { display: grid; grid-template-columns: minmax(180px,1fr) auto; gap: 12px; align-items: center; padding: 11px 12px; border: 1px solid var(--line); border-radius: 13px; background: #fffdf9; }
     .participant-connection-row-v2.is-duplicate { border: 2px solid #a42a4c; background: #fff5f6; }
     .participant-connection-meta-v2 { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 4px; color: var(--muted); font-size: 13px; }
@@ -1374,6 +1375,7 @@
             <form id="answerForm">
               ${selectionLimitHintMarkupV2(current)}
               <div class="choices${current.useEventBookCount ? ' book-number-choices' : ''}"${current.useEventBookCount ? ` style="--book-choice-width:${bookParticipantChoiceWidthV2(current.options.length)}"` : ''}>${choicesMarkup(current.options, current.type, current.excludedBookNumber)}</div>
+              ${current.otherOption ? '<label id="participantOtherAnswerFieldV2" class="field" hidden><span>Ваш вариант</span><input id="participantOtherAnswerV2" type="text" maxlength="200" placeholder="Напишите свой вариант"><small class="muted">До 200 знаков</small></label>' : ''}
               <button id="submitButton" class="btn" type="submit" style="width:100%;margin-top:18px">Отправить ответ</button>
             </form>
             <div id="participantMessage" class="message"></div>
@@ -1383,6 +1385,11 @@
           document.getElementById('answerForm').addEventListener('change', () => {
             participantChoiceDirty = true;
             updateParticipantSelectionLimitV2();
+            updateParticipantOtherAnswerV2();
+          });
+          document.getElementById('participantOtherAnswerV2')?.addEventListener('input', () => {
+            participantChoiceDirty = true;
+            updateParticipantOtherAnswerV2();
           });
           if (visualBlitz) {
             participantVisualMediaSlideIdV2 = '';
@@ -1445,6 +1452,9 @@
       }
       const disabled = current.status !== 'open' || participantAnswerSubmitted;
       updateParticipantSelectionLimitV2();
+      const otherInput = document.getElementById('participantOtherAnswerV2');
+      if (otherInput && (!participantChoiceDirty || participantAnswerSubmitted)) otherInput.value = data.otherAnswer || '';
+      updateParticipantOtherAnswerV2();
       const submit = document.getElementById('submitButton');
       const noOtherBooks = current.useEventBookCount && current.options.length === 1 &&
         current.options[0] === String(current.excludedBookNumber);
@@ -2043,6 +2053,18 @@
       if (!limit) return '';
       const word = limit === 1 ? 'варианта' : 'вариантов';
       return `<p id="participantSelectionLimitV2" class="choice-limit-hint">Можно выбрать не больше ${limit} ${word}. Выбрано: 0 из ${limit}.</p>`;
+    }
+
+    function updateParticipantOtherAnswerV2() {
+      const field = document.getElementById('participantOtherAnswerFieldV2');
+      if (!field) return;
+      const input = document.getElementById('participantOtherAnswerV2');
+      const selected = Array.from(document.querySelectorAll('input[name="answer"]:checked'))
+        .some(option => option.value === current.otherOption);
+      field.hidden = !selected || (participantAnswerSubmitted && !input.value);
+      input.disabled = !selected || current.status !== 'open' || participantAnswerSubmitted;
+      input.required = !input.disabled;
+      input.setCustomValidity(input.required && !input.value.trim() ? 'Впишите свой вариант или снимите отметку «Другое».' : '');
     }
 
     function updateParticipantSelectionLimitV2() {
@@ -4469,6 +4491,10 @@
               <button id="showResultsV2" class="btn" data-run-action="results" type="button">Показать результаты</button><button id="toggleMusicV2" class="btn secondary" type="button">Включить музыку</button><a id="displayLinkV2" class="btn secondary center" href="${escapeHtml(links.display)}" target="_blank" rel="noopener">Экран для смарт-доски</a>
               <button id="showReconnectQrV2" class="btn secondary" type="button">Показать QR на доске</button>
             </div>
+            <details id="runOtherResponsesPanelV2" class="participant-connections-v2" hidden>
+              <summary><span>Свои варианты («Другое»)</span><span id="runOtherResponsesCountV2" class="status"></span></summary>
+              <div id="runOtherResponsesV2" class="text-responses"></div>
+            </details>
             <div id="conductAudioMessageV2" class="message"></div>
             <div id="quizResultViewControlsV2" class="quiz-result-view-controls" hidden>
               <strong id="quizResultViewLabelV2">Какие итоги показать</strong>
@@ -4540,6 +4566,19 @@
       setText('runParticipants', state.participantCount);
       setText('runResponses', state.responseCount);
       renderParticipantConnectionsV2(state);
+      const otherPanel = document.getElementById('runOtherResponsesPanelV2');
+      if (otherPanel) {
+        otherPanel.hidden = !state.showResults || !state.otherOption;
+        if (otherPanel.dataset.slideId !== state.slideId) {
+          otherPanel.open = false;
+          otherPanel.dataset.slideId = state.slideId;
+        }
+        if (!otherPanel.hidden) {
+          const responses = state.otherResponses || [];
+          setText('runOtherResponsesCountV2', responses.length);
+          renderTextResponses('runOtherResponsesV2', responses, false, state.answerColor);
+        }
+      }
       setStatus('conductStatus', state);
       const previous = document.getElementById('previousSlideV2');
       const next = document.getElementById('nextSlideV2');
@@ -4918,6 +4957,7 @@
     async function submitParticipantAnswer(event) {
       event.preventDefault();
       let answer;
+      let otherAnswer = '';
       if (current.type === 'free_text' || current.type === 'quiz_free_text') {
         answer = document.getElementById('freeTextAnswer').value.trim();
         if (!answer) return setText('participantMessage', 'Введите ответ.');
@@ -4929,12 +4969,16 @@
           return setText('participantMessage', `Можно выбрать не больше ${maxSelections} ${maxSelections === 1 ? 'варианта' : 'вариантов'}.`);
         }
         answer = isMultipleChoiceType(current.type) ? selected : selected[0];
+        if (current.otherOption && selected.includes(current.otherOption)) {
+          otherAnswer = document.getElementById('participantOtherAnswerV2').value.trim();
+          if (!otherAnswer) return setText('participantMessage', 'Впишите свой вариант или снимите отметку «Другое».');
+        }
       }
       const button = document.getElementById('submitButton');
       pausePollingForActionV2();
       button.disabled = true;
       try {
-        const data = await callRuntimeV2('submitAnswer', CONFIG.eventId, CONFIG.token, participantToken, answer, current.slideId);
+        const data = await callRuntimeV2('submitAnswer', CONFIG.eventId, CONFIG.token, participantToken, answer, current.slideId, otherAnswer);
         participantChoiceDirty = false;
         updateParticipant(data);
         setText('participantMessage', 'Ответ принят.');
