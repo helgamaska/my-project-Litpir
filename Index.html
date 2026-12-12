@@ -617,11 +617,21 @@
     .book-number-choice.occupied { background:#e8e4df; color:#89827a; cursor:not-allowed; }
     .book-number-choice small { display:block; margin-top:3px; font-family:Arial,sans-serif; font-size:11px; font-weight:700; }
     .book-role-section { margin-top:20px; padding:16px; border:1px solid var(--line); border-radius:16px; background:rgba(255,255,255,.48); }
-    .book-role-admin-grid { display:grid; gap:10px; }
-    .book-role-admin-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(190px,280px) auto; gap:10px; align-items:center; padding:12px; border:1px solid var(--line); border-radius:14px; background:rgba(255,255,255,.72); }
+    .book-role-admin-grid { display:grid; gap:10px; container-type:inline-size; }
+    .book-role-admin-row { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); gap:8px 10px; align-items:center; padding:12px; border:1px solid var(--line); border-radius:14px; background:rgba(255,255,255,.72); overflow-wrap:anywhere; }
+    .book-role-admin-row > :first-child { grid-column:1 / -1; }
     .book-role-admin-row.has-draft { border-color:rgba(143,45,79,.45); box-shadow:0 0 0 2px rgba(143,45,79,.08); }
-    .book-role-admin-row select { width:100%; border:2px solid var(--line); border-radius:12px; padding:10px 12px; background:#fff; }
-    .book-role-draft-note { min-height:15px; margin-top:3px; color:var(--berry); font-size:12px; font-weight:800; }
+    .book-role-admin-row select { width:100%; min-width:0; border:2px solid var(--line); border-radius:12px; padding:10px 12px; background:#fff; }
+    .book-role-admin-row > .btn { min-width:0; white-space:normal; }
+    .book-role-draft-note { margin-top:3px; color:var(--berry); font-size:12px; font-weight:800; }
+    .book-role-draft-note:empty { display:none; }
+    @container (min-width: 540px) {
+      .book-role-admin-row { grid-template-columns:minmax(120px,1fr) minmax(170px,1.4fr) minmax(135px,auto); }
+      .book-role-admin-row > :first-child { grid-column:auto; }
+    }
+    @container (max-width: 310px) {
+      .book-role-admin-row { grid-template-columns:minmax(0,1fr); }
+    }
     .book-form-section { padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: rgba(255,255,255,.66); }
     .book-form-section h3 { margin: 0 0 12px; color: var(--brown); }
     .book-ingredient-warning-v2 { margin:10px 0 0; color:var(--berry); font-weight:700; scroll-margin-top:72px; }
@@ -732,13 +742,13 @@
       .page-shell { padding: 16px; }
       .event-row, .slide-row { align-items: flex-start; flex-direction: column; }
       .row-actions { width: 100%; justify-content: flex-start; }
-      .conduct-layout { grid-template-columns: 1fr; }
+      .conduct-layout { grid-template-columns: minmax(0, 1fr); }
       .conduct-controls { grid-template-columns: 1fr; }
       .title-preview-stage { grid-template-columns: minmax(0, 1fr) minmax(100px, 30%); min-height: 230px; padding: 12px; }
       .title-preview-copy > div, .title-preview-join { padding: 12px; }
       .color-settings { grid-template-columns: 1fr; }
       .book-check-grid, .book-reaction-grid, .book-metaphor-form-grid, .book-metaphors { grid-template-columns: 1fr; }
-      .book-role-grid, .book-role-admin-row { grid-template-columns:1fr; }
+      .book-role-grid { grid-template-columns:1fr; }
       .book-number-choice { flex-basis:calc(33.333% - 7px); }
       .book-metaphor-form-grid .wide { grid-column:auto; }
       .book-question-editor-row, .book-question-editor-copy { grid-template-columns:1fr; }
@@ -4171,8 +4181,11 @@
       const serverValue = bookRoleValueV2(person);
       const hasDraft = bookRoleDraftsV2.has(participantNumber);
       const currentValue = hasDraft ? String(bookRoleDraftsV2.get(participantNumber)) : serverValue;
+      const numberLabel = `Участник №${participantNumber}`;
+      const name = person.participantName || numberLabel;
+      const identity = `<strong>${escapeHtml(name)}</strong>${name === numberLabel ? '' : `<div class="muted">${numberLabel}</div>`}`;
       if (locked) {
-        return `<div class="book-role-admin-row"><div><strong>${escapeHtml(person.participantName || `Участник №${Number(person.participantNumber)}`)}</strong><div class="muted">Участник №${Number(person.participantNumber)}</div></div><div>${person.role === 'presenter' ? `Книга №${Number(person.bookNumber)}` : 'Сегодня слушатель'} · ${bookCardStatusLabelV2(person.status)}</div><span class="status">Зафиксировано</span></div>`;
+        return `<div class="book-role-admin-row"><div>${identity}</div><div>${person.role === 'presenter' ? `Книга №${Number(person.bookNumber)}` : 'Сегодня слушатель'} · ${bookCardStatusLabelV2(person.status)}</div><span class="status">Зафиксировано</span></div>`;
       }
       const occupied = new Set((state.occupiedBookNumbers || []).map(Number));
       const limit = Number(state.bookNumberLimit || 15);
@@ -4183,7 +4196,7 @@
         const disabled = occupied.has(number) && !ownServerNumber;
         return `<option value="book:${number}" ${selected ? 'selected' : ''} ${disabled ? 'disabled' : ''}>Книга №${number}${disabled ? ' — занят' : ''}</option>`;
       }).join('');
-      return `<div class="book-role-admin-row${hasDraft ? ' has-draft' : ''}"><div><strong>${escapeHtml(person.participantName || `Участник №${participantNumber}`)}</strong><div class="muted">Участник №${participantNumber}</div><div class="book-role-draft-note">${hasDraft ? 'Изменение пока не сохранено' : ''}</div></div><select data-book-role-select="${participantNumber}" data-book-role-server-value="${escapeHtml(serverValue)}"><option value="" ${!currentValue ? 'selected' : ''}>Роль ещё не выбрана</option><option value="listener" ${currentValue === 'listener' ? 'selected' : ''}>Сегодня слушатель</option>${options}</select><button class="btn secondary" type="button" data-apply-book-role="${participantNumber}">${hasDraft ? 'Применить изменение' : 'Применить'}</button></div>`;
+      return `<div class="book-role-admin-row${hasDraft ? ' has-draft' : ''}"><div>${identity}<div class="book-role-draft-note">${hasDraft ? 'Изменение пока не сохранено' : ''}</div></div><select data-book-role-select="${participantNumber}" data-book-role-server-value="${escapeHtml(serverValue)}" aria-label="Роль и номер книги, ${numberLabel}"><option value="" ${!currentValue ? 'selected' : ''}>Роль ещё не выбрана</option><option value="listener" ${currentValue === 'listener' ? 'selected' : ''}>Сегодня слушатель</option>${options}</select><button class="btn secondary" type="button" data-apply-book-role="${participantNumber}">${hasDraft ? 'Применить изменение' : 'Применить'}</button></div>`;
     }
 
     async function applyBookParticipantRoleV2(button) {
