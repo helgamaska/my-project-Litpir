@@ -2935,8 +2935,16 @@ function precedingBookModuleForSlideV2_(slides, event, slide) {
 }
 
 function participantOwnBookNumberForSlideV2_(snapshot, event, slides, slide, participantNumber) {
-  if (!slide || !slide.useEventBookCount || !slide.excludeOwnBook) return '';
-  const moduleSlide = precedingBookModuleForSlideV2_(slides, event, slide);
+  if (!slide || !slide.useEventBookCount) return '';
+  let moduleSlide = slide.excludeOwnBook ? precedingBookModuleForSlideV2_(slides, event, slide) : null;
+  if (!moduleSlide && event.autoBookVoting) {
+    // At the first vote the book numbers are already confirmed for the upcoming module.
+    const firstModule = slides.find(function(item) { return item.type === 'book_card_module'; });
+    const firstVote = firstModule && slides.find(function(item) {
+      return item.useEventBookCount && item.orderNo < firstModule.orderNo;
+    });
+    if (firstVote && firstVote.id === slide.id) moduleSlide = firstModule;
+  }
   if (!moduleSlide) return '';
   const row = snapshot.bookCards.find(function(item) {
     return bookCardRowMatchesModuleV2_(item, event, moduleSlide.id) && Number(item[2]) === Number(participantNumber);
