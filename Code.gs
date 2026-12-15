@@ -1003,10 +1003,9 @@ function refreshLiveAudienceSnapshotV2_(db, eventId, snapshot, includeBookData, 
     fresh.bookCards = getEventBodyValuesV2_(db.getSheetByName('BookCards'), id);
     fresh.bookReactions = getEventBodyValuesV2_(db.getSheetByName('BookReactions'), id);
   }
-  if (publishSnapshot === false) {
-    fresh.revision = Math.max(Date.now(), Number(fresh.revision || 0) + 1);
-    return fresh;
-  }
+  // Reading fresher counters does not change the slide revision. A poll can
+  // read those counters while a presenter command is updating the slide.
+  if (publishSnapshot === false) return fresh;
   return cacheLiveRuntimeSnapshotV2_(fresh, id, true);
 }
 
@@ -1546,11 +1545,11 @@ function getBookAdminLiveState(adminToken, eventId, forceAuthoritative) {
   return { state: buildConductStateV2_(db, event.id, current), links: buildLinksV2_(event) };
 }
 
-function activateSlide(adminToken, eventId, slideId) {
+function activateSlide(adminToken, eventId, slideId, fromBookModule) {
   requireAdminV2_(adminToken);
   const db = ensureStoreV2_();
   return withRuntimeLockV2_(function() {
-    const snapshot = getLiveRuntimeSnapshotV2_(db, eventId);
+    const snapshot = refreshLiveRuntimeSnapshotIfChangedV2_(db, eventId);
     const eventRowIndex = snapshot.events.findIndex(function(row) { return String(row[0]) === String(eventId || ''); });
     if (eventRowIndex < 0) throw new Error('Мероприятие не найдено.');
     const event = parseEventRowV2_(snapshot.events[eventRowIndex]);
@@ -1566,6 +1565,16 @@ function activateSlide(adminToken, eventId, slideId) {
     // результаты и не сбрасывать состояние книжного модуля.
     if (currentSlide && currentSlide.id === slide.id) {
       return buildConductStateV2_(db, event.id, snapshot);
+    }
+    if (fromBookModule) {
+      if (!currentSlide || currentSlide.type !== 'book_card_module' ||
+          bookViewKeyV2_(event, currentSlide.id) !== fromBookModule.viewKey) {
+        return buildConductStateV2_(db, event.id, snapshot);
+      }
+      const pending = unfinishedBookNumbersV2_(snapshot, event, currentSlide.id);
+      if (JSON.stringify(pending) !== JSON.stringify(fromBookModule.pendingBookNumbers)) {
+        throw new Error('Список незавершённых книг изменился. Проверьте его и снова нажмите «Продолжить мероприятие».');
+      }
     }
     const changes = Object.assign({
       activeSlideId: slide.id, showResults: false,
@@ -2080,6 +2089,24 @@ function requireBookFlowContextV2_(snapshot, event) {
   return context;
 }
 
+function bookViewKeyV2_(event, moduleId) {
+  return 'book-' + moduleId + '-' + event.bookPhase + '-' + String(event.activeBookNumber || 'all') +
+    '-' + event.bookStep + '-' + String(event.bookReactionsVisible);
+}
+
+function matchesBookAdminViewV2_(snapshot, event, expectedViewKey) {
+  if (!expectedViewKey) return true;
+  const context = bookFlowContextV2_(snapshot, event);
+  return Boolean(context && bookViewKeyV2_(event, context.moduleId) === expectedViewKey);
+}
+
+function unfinishedBookNumbersV2_(snapshot, event, moduleId) {
+  return snapshot.bookCards.filter(function(row) {
+    return bookCardRowMatchesModuleV2_(row, event, moduleId) &&
+      ['reserved', 'submitted', 'presenting'].indexOf(String(row[13] || '')) !== -1;
+  }).map(function(row) { return Number(row[1]); }).sort(function(a, b) { return a - b; });
+}
+
 function earlyBookRegistrationV2_(slides, event) {
   if (!event.autoBookVoting || !slides.some(function(slide) {
     return slide.id === event.activeSlideId && slide.type === 'title';
@@ -2384,15 +2411,16 @@ function submitBookCard(eventId, joinToken, participantToken, draft) {
   });
 }
 
-function startBookPresentation(adminToken, eventId, bookNumber) {
+function startBookPresentation(adminToken, eventId, bookNumber, expectedViewKey) {
   requireAdminV2_(adminToken);
   const db = ensureStoreV2_();
   return withRuntimeLockV2_(function() {
-    const snapshot = getLiveRuntimeSnapshotV2_(db, eventId);
+    const snapshot = refreshLiveRuntimeSnapshotIfChangedV2_(db, eventId);
     const eventRowIndex = snapshot.events.findIndex(function(row) { return String(row[0]) === String(eventId || ''); });
     if (eventRowIndex < 0) throw new Error('Мероприятие не найдено.');
     const event = parseEventRowV2_(snapshot.events[eventRowIndex]);
     requireRunningEventV2_(event);
+    if (!matchesBookAdminViewV2_(snapshot, event, expectedViewKey)) return buildConductStateV2_(db, event.id, snapshot);
     const context = requireBookFlowContextV2_(snapshot, event);
     const index = snapshot.bookCards.findIndex(function(row) {
       return bookCardRowMatchesModuleV2_(row, event, context.moduleId) && Number(row[1]) === Number(bookNumber);
@@ -2417,22 +2445,23 @@ function navigateBookPresentation(adminToken, eventId, direction, fromQuestion) 
   requireAdminV2_(adminToken);
   const db = ensureStoreV2_();
   return withRuntimeLockV2_(function() {
-    const snapshot = refreshLiveRuntimeSnapshotIfChangedV2_(db, eventId, getLiveRuntimeSnapshotV2_(db, eventId));
+    const snapshot = refreshLiveRuntimeSnapshotIfChangedV2_(db, eventId);
     const eventRowIndex = snapshot.events.findIndex(function(row) { return String(row[0]) === String(eventId || ''); });
     if (eventRowIndex < 0) throw new Error('Мероприятие не найдено.');
     const event = parseEventRowV2_(snapshot.events[eventRowIndex]);
     requireRunningEventV2_(event);
-    const context = requireBookFlowContextV2_(snapshot, event);
-    if (event.bookPhase !== 'presenting') throw new Error('Сейчас книга не представляется.');
-    const card = findBookCardFromSnapshotV2_(snapshot, event, context.moduleId, event.activeBookNumber);
-    if (!card) throw new Error('Визитка книги не найдена.');
-    const steps = bookCardStepsV2_(card, context.slide && context.slide.bookQuestions);
+    const context = bookFlowContextV2_(snapshot, event);
     // A repeat may arrive after the host has already changed question or book.
-    if (fromQuestion && (String(fromQuestion.slideId) !== context.moduleId ||
+    if (fromQuestion && (!context || event.bookPhase !== 'presenting' ||
+        String(fromQuestion.slideId) !== context.moduleId ||
         Number(fromQuestion.bookNumber) !== Number(event.activeBookNumber) ||
         Number(fromQuestion.step) !== event.bookStep)) {
       return buildConductStateV2_(db, event.id, snapshot);
     }
+    if (!context || event.bookPhase !== 'presenting') throw new Error('Сейчас книга не представляется.');
+    const card = findBookCardFromSnapshotV2_(snapshot, event, context.moduleId, event.activeBookNumber);
+    if (!card) throw new Error('Визитка книги не найдена.');
+    const steps = bookCardStepsV2_(card, context.slide && context.slide.bookQuestions);
     const next = Math.max(0, Math.min(Math.max(steps.length - 1, 0), event.bookStep + (Number(direction) < 0 ? -1 : 1)));
     if (next === event.bookStep) return buildConductStateV2_(db, event.id, snapshot);
     const changes = { bookStep: next, updatedAt: new Date() };
@@ -2443,27 +2472,28 @@ function navigateBookPresentation(adminToken, eventId, direction, fromQuestion) 
   });
 }
 
-function revealBook(adminToken, eventId) {
-  return setBookRuntimePhaseV2_(adminToken, eventId, 'revealed', false);
+function revealBook(adminToken, eventId, expectedViewKey) {
+  return setBookRuntimePhaseV2_(adminToken, eventId, 'revealed', false, expectedViewKey);
 }
 
-function openBookReactions(adminToken, eventId) {
-  return setBookRuntimePhaseV2_(adminToken, eventId, 'reaction', false);
+function openBookReactions(adminToken, eventId, expectedViewKey) {
+  return setBookRuntimePhaseV2_(adminToken, eventId, 'reaction', false, expectedViewKey);
 }
 
-function showBookReactionResults(adminToken, eventId) {
-  return setBookRuntimePhaseV2_(adminToken, eventId, 'reaction', true);
+function showBookReactionResults(adminToken, eventId, expectedViewKey) {
+  return setBookRuntimePhaseV2_(adminToken, eventId, 'reaction', true, expectedViewKey);
 }
 
-function setBookRuntimePhaseV2_(adminToken, eventId, phase, reactionsVisible) {
+function setBookRuntimePhaseV2_(adminToken, eventId, phase, reactionsVisible, expectedViewKey) {
   requireAdminV2_(adminToken);
   const db = ensureStoreV2_();
   return withRuntimeLockV2_(function() {
-    const snapshot = getLiveRuntimeSnapshotV2_(db, eventId);
+    const snapshot = refreshLiveRuntimeSnapshotIfChangedV2_(db, eventId);
     const eventRowIndex = snapshot.events.findIndex(function(row) { return String(row[0]) === String(eventId || ''); });
     if (eventRowIndex < 0) throw new Error('Мероприятие не найдено.');
     const event = parseEventRowV2_(snapshot.events[eventRowIndex]);
     requireRunningEventV2_(event);
+    if (!matchesBookAdminViewV2_(snapshot, event, expectedViewKey)) return buildConductStateV2_(db, event.id, snapshot);
     requireBookFlowContextV2_(snapshot, event);
     if (event.activeBookNumber === '') throw new Error('Сначала выберите заполненную визитку.');
     const changes = {
@@ -2504,20 +2534,23 @@ function submitBookReaction(eventId, joinToken, participantToken, reaction) {
   });
 }
 
-function finishBookPresentation(adminToken, eventId) {
+function finishBookPresentation(adminToken, eventId, expectedViewKey) {
   requireAdminV2_(adminToken);
   const db = ensureStoreV2_();
   return withRuntimeLockV2_(function() {
-    const snapshot = getLiveRuntimeSnapshotV2_(db, eventId);
+    const snapshot = refreshLiveRuntimeSnapshotIfChangedV2_(db, eventId);
     const eventRowIndex = snapshot.events.findIndex(function(row) { return String(row[0]) === String(eventId || ''); });
     if (eventRowIndex < 0) throw new Error('Мероприятие не найдено.');
     const event = parseEventRowV2_(snapshot.events[eventRowIndex]);
     requireRunningEventV2_(event);
+    if (!matchesBookAdminViewV2_(snapshot, event, expectedViewKey)) return buildConductStateV2_(db, event.id, snapshot);
     const context = requireBookFlowContextV2_(snapshot, event);
+    if (event.bookPhase !== 'revealed' && event.bookPhase !== 'reaction') throw new Error('Сначала раскройте книгу.');
     const index = snapshot.bookCards.findIndex(function(row) {
       return bookCardRowMatchesModuleV2_(row, event, context.moduleId) && Number(row[1]) === Number(event.activeBookNumber);
     });
-    if (index >= 0) updateBookCardStatusV2_(db, snapshot, index, 'presented');
+    if (index < 0) throw new Error('Визитка представляемой книги не найдена.');
+    updateBookCardStatusV2_(db, snapshot, index, 'presented');
     const changes = {
       bookPhase: 'collecting', activeBookNumber: '', bookStep: 0,
       bookReactionsVisible: false, updatedAt: new Date()
@@ -2583,15 +2616,16 @@ function advanceBookPresentation(adminToken, eventId) {
   });
 }
 
-function showBookSummary(adminToken, eventId) {
+function showBookSummary(adminToken, eventId, expectedViewKey) {
   requireAdminV2_(adminToken);
   const db = ensureStoreV2_();
   return withRuntimeLockV2_(function() {
-    const snapshot = getLiveRuntimeSnapshotV2_(db, eventId);
+    const snapshot = refreshLiveRuntimeSnapshotIfChangedV2_(db, eventId);
     const eventRowIndex = snapshot.events.findIndex(function(row) { return String(row[0]) === String(eventId || ''); });
     if (eventRowIndex < 0) throw new Error('Мероприятие не найдено.');
     const event = parseEventRowV2_(snapshot.events[eventRowIndex]);
     requireRunningEventV2_(event);
+    if (!matchesBookAdminViewV2_(snapshot, event, expectedViewKey)) return buildConductStateV2_(db, event.id, snapshot);
     requireBookFlowContextV2_(snapshot, event);
     const changes = { bookPhase: 'summary', activeBookNumber: '', bookStep: 0, bookReactionsVisible: false, updatedAt: new Date() };
     setEventRuntimeV2_(db, event.id, changes, eventRowIndex + 2);
@@ -2601,15 +2635,16 @@ function showBookSummary(adminToken, eventId) {
   });
 }
 
-function returnToBookCollection(adminToken, eventId) {
+function returnToBookCollection(adminToken, eventId, expectedViewKey) {
   requireAdminV2_(adminToken);
   const db = ensureStoreV2_();
   return withRuntimeLockV2_(function() {
-    const snapshot = getLiveRuntimeSnapshotV2_(db, eventId);
+    const snapshot = refreshLiveRuntimeSnapshotIfChangedV2_(db, eventId);
     const eventRowIndex = snapshot.events.findIndex(function(row) { return String(row[0]) === String(eventId || ''); });
     if (eventRowIndex < 0) throw new Error('Мероприятие не найдено.');
     const event = parseEventRowV2_(snapshot.events[eventRowIndex]);
     requireRunningEventV2_(event);
+    if (!matchesBookAdminViewV2_(snapshot, event, expectedViewKey)) return buildConductStateV2_(db, event.id, snapshot);
     requireBookFlowContextV2_(snapshot, event);
     const changes = { bookPhase: 'collecting', activeBookNumber: '', bookStep: 0, bookReactionsVisible: false, updatedAt: new Date() };
     setEventRuntimeV2_(db, event.id, changes, eventRowIndex + 2);
@@ -2853,7 +2888,7 @@ function buildBookPresentationStateV2_(snapshot, event, preparedContext) {
     bookModuleTitle: moduleSlide ? moduleSlide.title : event.title,
     type: event.bookPhase === 'collecting' ? (context.embedded ? 'book_card_module' : 'title') : (event.bookPhase === 'summary' ? 'book_summary' : 'book_card'),
     slideId: moduleSlide ? moduleSlide.id : '',
-    bookViewKey: 'book-' + context.moduleId + '-' + event.bookPhase + '-' + String(event.activeBookNumber || 'all') + '-' + event.bookStep + '-' + String(event.bookReactionsVisible),
+    bookViewKey: bookViewKeyV2_(event, context.moduleId),
     activeSlideId: moduleSlide ? moduleSlide.id : '', title: moduleSlide ? moduleSlide.title : event.title,
     welcomeText: moduleSlide ? moduleSlide.welcomeText : V2_DEFAULT_WELCOME_TEXT,
     titleColor: moduleSlide ? moduleSlide.titleColor : V2_DEFAULT_COLORS.title,
@@ -3054,6 +3089,11 @@ function buildConductStateV2_(db, eventId, preparedSnapshot) {
     state.occupiedBookNumbers = occupiedBookNumbersV2_(snapshot, event, bookContext.moduleId, 0);
     state.bookNumberLimit = bookNumberLimitV2_(event);
     state.bookRegistrationOpen = Boolean(earlyRegistration);
+    if (state.bookModule) {
+      const next = slides[state.slideIndex + 1];
+      state.nextSlideIsBookVote = Boolean(event.autoBookVoting && next && next.useEventBookCount);
+      state.pendingBookNumbers = unfinishedBookNumbersV2_(snapshot, event, bookContext.moduleId);
+    }
   }
   return state;
 }

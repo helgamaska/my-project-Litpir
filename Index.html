@@ -593,6 +593,8 @@
     .conduct-meta { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 4px; }
     .conduct-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 18px; }
     .conduct-controls .btn { width: 100%; }
+    .book-vote-confirmation { width: min(540px, calc(100% - 32px)); color: inherit; }
+    .book-vote-confirmation::backdrop { background: rgba(45,34,25,.48); }
     .qr-dynamic { width: min(260px, 72vw); aspect-ratio: 1; margin: 14px auto; padding: 10px; background: #fff; border-radius: 16px; box-shadow: 0 8px 30px rgba(54,44,33,.12); }
     .qr-dynamic svg { display: block; width: 100%; height: 100%; }
     .run-slide { min-height: 330px; }
@@ -2676,6 +2678,7 @@
       if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
       if (CONFIG.mode !== 'host' || CONFIG.page !== 'run' || pollModeV2 !== 'conduct') return;
       if (!current || actionInFlightV2) return;
+      if (document.getElementById('bookVoteConfirmationV2')?.open) return;
       if (isPresenterTextEntryV2(event.target) || isPresenterTextEntryV2(document.activeElement)) return;
 
       const direction = presenterRemoteDirectionV2(event);
@@ -3993,7 +3996,7 @@
               <button id="bookRevealV2" class="btn" type="button">Раскрыть книгу</button>
               <button id="bookOpenReactionsV2" class="btn" type="button">Открыть реакции</button>
               <button id="bookShowReactionsV2" class="btn" type="button">Показать результаты реакций</button>
-              <button id="bookFinishPresentationV2" class="btn success" type="button">Завершить представление книги и выбрать следующую</button>
+              <button id="bookFinishPresentationV2" class="btn success" type="button">Завершить представление и вернуться к списку книг</button>
               <button id="bookShowSummaryV2" class="btn secondary" type="button">Общий итог встречи</button>
               <button id="bookReturnCollectionV2" class="btn secondary" type="button">Вернуться к списку книг</button>
               <button id="bookContinuePollV2" class="btn success" type="button">Продолжить мероприятие</button>
@@ -4002,6 +4005,15 @@
               <a class="btn secondary center" href="${escapeHtml(links.display)}" target="_blank" rel="noopener">Экран для смарт-доски</a>
               <button id="showReconnectQrV2" class="btn secondary" type="button">Показать QR на доске</button>
             </div>
+            <dialog id="bookVoteConfirmationV2" class="card book-vote-confirmation" aria-labelledby="bookVoteConfirmationTitleV2" aria-describedby="bookVotePendingV2">
+              <h2 id="bookVoteConfirmationTitleV2">Есть незавершённые книги</h2>
+              <p id="bookVotePendingV2"></p>
+              <p id="bookVoteConfirmationHintV2" class="muted"></p>
+              <form method="dialog" class="conduct-controls">
+                <button class="btn secondary" value="books" autofocus>Вернуться к книгам</button>
+                <button id="confirmBookVoteV2" class="btn success" value="continue">Открыть голосование</button>
+              </form>
+            </dialog>
             <div id="conductAudioMessageV2" class="message"></div>
             <button id="finishEventV2" class="btn danger" type="button" style="width:100%;margin-top:18px">Завершить мероприятие</button>
             <div id="conductMessage" class="message"></div>
@@ -4023,7 +4035,7 @@
       document.getElementById('bookRevealV2').addEventListener('click', () => runBookAdminActionV2('revealBook'));
       document.getElementById('bookOpenReactionsV2').addEventListener('click', () => runBookAdminActionV2('openBookReactions'));
       document.getElementById('bookShowReactionsV2').addEventListener('click', () => runBookAdminActionV2('showBookReactionResults'));
-      document.getElementById('bookFinishPresentationV2').addEventListener('click', advanceAfterBookPresentationV2);
+      document.getElementById('bookFinishPresentationV2').addEventListener('click', () => runBookAdminActionV2('finishBookPresentation'));
       document.getElementById('bookShowSummaryV2').addEventListener('click', () => runBookAdminActionV2('showBookSummary'));
       document.getElementById('bookReturnCollectionV2').addEventListener('click', () => runBookAdminActionV2('returnToBookCollection'));
       document.getElementById('bookContinuePollV2').addEventListener('click', continueAfterBookModuleV2);
@@ -4047,19 +4059,6 @@
         eligible: isFinite(serverEligible)
           ? Math.max(0, serverEligible)
           : Math.max(0, Number(state && state.participantCount || 0) - (Number(state && state.activeBookNumber || 0) ? 1 : 0))
-      };
-    }
-
-    function bookConductProgressV2(state) {
-      const cards = Array.isArray(state && state.bookCards) ? state.bookCards : [];
-      const people = Array.isArray(state && state.bookParticipants) ? state.bookParticipants : [];
-      const activeBookNumber = Number(state && state.activeBookNumber || 0);
-      const remainingCards = cards.filter(card => card.status !== 'presented' && Number(card.bookNumber) !== activeBookNumber).length;
-      const fillingCards = people.filter(person => person.role === 'presenter' && person.status === 'reserved').length;
-      return {
-        remainingAfterCurrent: remainingCards + fillingCards,
-        totalPending: cards.filter(card => card.status !== 'presented').length + fillingCards,
-        eligibleReactors: Math.max(0, Number(state && state.participantCount || 0) - (activeBookNumber ? 1 : 0))
       };
     }
 
@@ -4112,28 +4111,25 @@
           ? `<p class="status" id="bookCurrentPresenterV2">${bookPresenterHeadingV2(activeBook, participantsByBook.get(activeBook))}</p>` : '';
         content.innerHTML = presenterHeading + bookDisplayMarkupV2(state, false);
       }
-      document.getElementById('bookPreviousEventSlideV2').hidden = !state.bookModule || state.slideIndex < 1;
+      const afterReveal = phase === 'revealed' || phase === 'reaction';
+      document.getElementById('bookPreviousEventSlideV2').hidden = !state.bookModule || state.slideIndex < 1 || afterReveal;
       const previous = document.getElementById('bookPreviousV2');
       const next = document.getElementById('bookNextV2');
       const reveal = document.getElementById('bookRevealV2');
       const open = document.getElementById('bookOpenReactionsV2');
       const show = document.getElementById('bookShowReactionsV2');
       const finish = document.getElementById('bookFinishPresentationV2');
-      const progress = bookConductProgressV2(state);
       previous.hidden = phase !== 'presenting'; previous.disabled = Number(state.bookStep || 0) <= 0;
       next.hidden = phase !== 'presenting'; next.disabled = Number(state.bookStep || 0) >= steps - 1;
       reveal.hidden = phase !== 'presenting';
-      open.hidden = phase !== 'revealed' || progress.eligibleReactors <= 0;
+      open.hidden = phase !== 'revealed' || reactionProgress.eligible <= 0;
       show.hidden = phase !== 'reaction' || Boolean(state.bookReactionsVisible);
-      finish.hidden = phase !== 'revealed' && phase !== 'reaction';
-      finish.textContent = progress.remainingAfterCurrent > 0
-        ? 'Продолжить представление следующей книги'
-        : 'Продолжить мероприятие';
+      finish.hidden = !afterReveal;
       document.getElementById('bookShowSummaryV2').hidden = phase !== 'collecting';
       document.getElementById('bookReturnCollectionV2').hidden = phase !== 'summary';
       const continuePoll = document.getElementById('bookContinuePollV2');
       if (continuePoll) {
-        const readyToLeaveModule = phase === 'summary' || (phase === 'collecting' && progress.totalPending === 0);
+        const readyToLeaveModule = phase === 'summary' || phase === 'collecting';
         continuePoll.hidden = !state.bookModule || !state.nextSlideId || !readyToLeaveModule;
       }
       const musicButton = document.getElementById('toggleMusicV2');
@@ -4256,56 +4252,33 @@
         : `Книга №${Number(bookNumber)}`;
     }
 
-    async function runBookAdminActionV2(name, extra) {
-      pausePollingForActionV2();
-      document.querySelectorAll('#bookConductControlsV2 button').forEach(button => button.disabled = true);
-      try {
-        const args = [CONFIG.key, CONFIG.eventId];
-        if (extra !== undefined) args.push(extra);
-        const state = await callRuntimeV2(name, ...args);
-        updateBookConductV2(state);
-      } catch (error) { setText('conductMessage', error.message); }
-      finally { resumePollingAfterActionV2(); }
-    }
-
-    async function advanceAfterBookPresentationV2() {
-      pausePollingForActionV2();
-      document.querySelectorAll('#bookConductControlsV2 button').forEach(button => button.disabled = true);
-      try {
-        const state = await callRuntimeV2('advanceBookPresentation', CONFIG.key, CONFIG.eventId);
-        pageDataV2.state = state;
-        applyConductStateV2(state);
-      } catch (error) {
-        setText('conductMessage', error.message);
-        document.querySelectorAll('#bookConductControlsV2 button').forEach(button => button.disabled = false);
-      } finally { resumePollingAfterActionV2(); }
+    function runBookAdminActionV2(name, ...args) {
+      if (!current || !isBookStateV2(current)) return;
+      return runPresenterNavigationV2(name, ...args, current.bookViewKey);
     }
 
     async function continueAfterBookModuleV2() {
-      if (!current || !current.bookModule || !current.nextSlideId) return;
-      const unfinished = (current.bookCards || []).filter(card => card.status !== 'presented');
-      const filling = (current.bookParticipants || []).filter(person => person.role === 'presenter' && person.status === 'reserved');
-      const pending = unfinished.length + filling.length;
-      if (pending) {
-        const notice = pending === 1
-          ? 'Ещё не заполнена или не представлена 1 книга.'
-          : (pending < 5
-            ? `Ещё не заполнены или не представлены ${pending} книги.`
-            : `Ещё не заполнено или не представлено ${pending} книг.`);
-        const confirmed = window.confirm(`${notice} Продолжить мероприятие?`);
-        if (!confirmed) return;
+      if (actionInFlightV2 || !current || !current.bookModule || !current.nextSlideId) return;
+      const state = current;
+      const pendingBookNumbers = state.pendingBookNumbers || [];
+      if (pendingBookNumbers.length) {
+        const dialog = document.getElementById('bookVoteConfirmationV2');
+        if (dialog.open) return;
+        const numbers = pendingBookNumbers.map(number => `№${number}`).join(', ');
+        setText('bookVotePendingV2', `Ещё не заполнены визитки или не закончено представление книг ${numbers}.`);
+        setText('bookVoteConfirmationHintV2', state.nextSlideIsBookVote ? 'В голосование попадут книги, представление которых завершено.' : '');
+        setText('confirmBookVoteV2', state.nextSlideIsBookVote ? 'Открыть голосование' : 'Продолжить мероприятие');
+        dialog.returnValue = '';
+        const choice = new Promise(resolve => dialog.addEventListener('close', () => resolve(dialog.returnValue), { once: true }));
+        dialog.showModal();
+        const decision = await choice;
+        if (current.bookViewKey !== state.bookViewKey) return;
+        if (decision === 'books' && state.bookPhase === 'summary') return runBookAdminActionV2('returnToBookCollection');
+        if (decision !== 'continue') return;
       }
-      pausePollingForActionV2();
-      document.querySelectorAll('button').forEach(button => button.disabled = true);
-      try {
-        const state = await callRuntimeV2('activateSlide', CONFIG.key, CONFIG.eventId, current.nextSlideId);
-        pageDataV2.state = state;
-        applyConductStateV2(state);
-      } catch (error) {
-        setText('conductMessage', error.message);
-      } finally {
-        resumePollingAfterActionV2();
-      }
+      return runPresenterNavigationV2('activateSlide', state.nextSlideId, {
+        viewKey: state.bookViewKey, pendingBookNumbers
+      });
     }
 
     function bookNumberBadgeV2(number) {
@@ -4798,21 +4771,26 @@
     async function runPresenterNavigationV2(action, ...args) {
       if (actionInFlightV2) return;
       pausePollingForActionV2();
-      document.querySelectorAll('button').forEach(button => button.disabled = true);
+      conductStateAppliedV2 = ++conductStateRequestV2;
+      const buttons = document.querySelectorAll('button:not([disabled])');
+      buttons.forEach(button => button.disabled = true);
       let navigationTimedOut = false;
+      let state = current;
+      let message = '';
       try {
-        const state = await presenterNavigationCallV2(action, CONFIG.key, CONFIG.eventId, ...args);
-        pageDataV2.state = state;
-        applyConductStateV2(state);
-        setText('conductMessage', '');
+        state = await presenterNavigationCallV2(action, CONFIG.key, CONFIG.eventId, ...args);
       } catch (error) {
         navigationTimedOut = error && error.code === 'PRESENTER_NAVIGATION_TIMEOUT';
-        setText('conductMessage', navigationTimedOut
+        message = navigationTimedOut
           ? 'Переключение задержалось. Кнопки снова активны; проверяем текущий слайд на сервере.'
-          : error.message);
+          : error.message;
       }
       finally {
-        applyConductStateV2(current);
+        buttons.forEach(button => button.disabled = false);
+        if (!acceptLiveRevisionV2(state)) state = current;
+        pageDataV2.state = state;
+        applyConductStateV2(state);
+        setText('conductMessage', message);
         resumePollingAfterActionV2();
         if (navigationTimedOut) setTimeout(resyncPresenterAfterNavigationTimeoutV2, 0);
       }
