@@ -759,58 +759,62 @@
       .book-public-reactions, .book-summary-grid, .book-summary-items.ingredients.dense, .book-summary-items.ingredients.many { grid-template-columns:1fr; }
     }
 
-    /* v174: only the title of the existing family bingo event.
-       The grid guard also disables these rules on book-module screens. */
+    /* v175: centered title and a single connection card, family bingo only.
+       Keep the existing event-ID guard and exclude book-module title layouts. */
     .display #displayStageV2.bingo-title-stage-v174:has(> .title-layout:not(.book-card-title-layout)) {
-      container-type: size;
-      grid-row: 1 / -1;
-      padding: clamp(12px, 2.5vh, 24px);
-      background-size: contain;
+      container-type: size; grid-row: 1 / -1;
+      padding: clamp(10px, 2.5vh, 24px); background-size: contain;
     }
     .display .bingo-title-stage-v174 > .grid.title-layout:not(.book-card-title-layout) {
       height: 100%; min-height: 0;
-      grid-template-columns: minmax(0, 1fr) minmax(0, .62fr);
-      grid-template-rows: minmax(0, 1fr);
-      gap: clamp(12px, 3cqw, 36px);
-      align-items: center !important;
+      grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto;
+      justify-items: center; align-content: center !important;
+      align-items: center !important; gap: clamp(8px, 2cqh, 20px);
     }
     .display .bingo-title-stage-v174 > .title-layout:not(.book-card-title-layout) #displayContent {
-      grid-column: 1; grid-row: 1; min-height: 0;
+      grid-column: 1; grid-row: 1; width: min(1120px, 88%); min-height: 0;
     }
     .display .bingo-title-stage-v174 > .title-layout:not(.book-card-title-layout) .display-title-copy {
       min-height: 0; padding: 0;
     }
     .display .bingo-title-stage-v174 > .title-layout:not(.book-card-title-layout) .display-title-copy > div {
-      width: 100%; padding: clamp(8px, 3cqh, 24px);
+      width: 100%; margin: 0; padding: 0; border: 0; border-radius: 0;
+      background: none; box-shadow: none; backdrop-filter: none;
     }
     .display .bingo-title-stage-v174 > .title-layout:not(.book-card-title-layout) .display-title-copy h1 {
-      margin: 0; font-size: clamp(22px, min(4.5cqw, 9cqh), 60px); line-height: 1.08;
+      margin: 0; font-size: clamp(22px, min(4.5cqw, 7.5cqh), 60px); line-height: 1.08;
     }
     .display .bingo-title-stage-v174 > .title-layout:not(.book-card-title-layout) .display-welcome {
-      margin-top: clamp(6px, 2cqh, 16px);
-      font-size: clamp(18px, min(3.5cqw, 6cqh), 42px);
+      margin-top: clamp(5px, 1.5cqh, 14px);
+      font-size: clamp(18px, min(3.2cqw, 5cqh), 38px);
     }
     .display .bingo-title-stage-v174 > .title-layout:not(.book-card-title-layout) #displayAsideV2 {
-      grid-column: 2; grid-row: 1; align-self: center; min-width: 0; min-height: 0;
+      grid-column: 1; grid-row: 2; align-self: center;
+      width: min(380px, 66cqw); min-width: 0; min-height: 0;
     }
     .display .bingo-title-stage-v174 > .title-layout:not(.book-card-title-layout) #displayTitleJoinV2 {
-      display: grid; justify-items: center; gap: clamp(5px, 1.5cqh, 12px);
+      display: grid; justify-items: center; gap: clamp(4px, 1cqh, 10px);
+      padding: clamp(8px, 2cqh, 20px); border: 1px solid rgba(255,255,255,.86);
+      border-radius: clamp(16px, 3cqh, 28px); background: rgba(255,251,242,.96);
+      box-shadow: 0 8px 26px rgba(54,44,33,.12);
     }
     .display .bingo-title-stage-v174 > .title-layout:not(.book-card-title-layout) .qr-dynamic {
-      width: min(230px, 28cqw, 46cqh); max-width: 100%; margin: 0;
-      padding: clamp(6px, 1.5cqh, 10px);
+      width: min(220px, 30cqw, 33cqh); max-width: 100%; margin: 0;
+      padding: clamp(6px, 1cqh, 9px); border-radius: 8px; box-shadow: none;
     }
     .display .bingo-title-stage-v174 > .title-layout:not(.book-card-title-layout) #displayQrPromptV2 {
-      margin: 0; font-size: clamp(13px, min(1.7cqw, 3.8cqh), 20px); line-height: 1.25;
+      max-width: 280px; margin: 0; color: #493a2e;
+      font-size: clamp(13px, min(1.7cqw, 3.4cqh), 20px); line-height: 1.2;
     }
     .display .bingo-title-stage-v174 > .title-layout:not(.book-card-title-layout) #displayTitleJoinV2 .metrics {
-      grid-template-columns: minmax(0, 1fr); margin-top: 0 !important; width: min(240px, 100%);
+      grid-template-columns: minmax(0, 1fr); margin-top: 0 !important; width: 100%;
     }
     .display .bingo-title-stage-v174 > .title-layout:not(.book-card-title-layout) #displayTitleJoinV2 .metric {
-      min-width: 0; padding: clamp(6px, 1.8cqh, 14px); font-size: clamp(13px, 3cqh, 18px);
+      min-width: 0; padding: 0; background: none; border-radius: 0;
+      font-size: clamp(12px, 2.8cqh, 17px);
     }
     .display .bingo-title-stage-v174 > .title-layout:not(.book-card-title-layout) #displayTitleJoinV2 .metric strong {
-      font-size: clamp(24px, 6cqh, 34px); line-height: 1.1;
+      font-size: clamp(22px, 4.5cqh, 30px); line-height: 1.1; color: var(--berry-dark);
     }
   </style>
 </head>
@@ -5237,7 +5241,7 @@
         displayOptionImagesV2 = [];
         if (fullImage) picture.innerHTML = slidePictureMarkupV2('');
         else if (state.type === 'quiz_results') content.innerHTML = '<div id="displayQuizLeaderboardV2"></div>';
-        else if (state.type === 'title') content.innerHTML = `<div class="display-title-copy"><div><h1>${escapeHtml(state.eventTitle)}</h1><p class="display-welcome">${escapeHtml(state.welcomeText || 'Добро пожаловать!')}</p></div></div>`;
+        else if (state.type === 'title') content.innerHTML = `<div class="display-title-copy"><div><h1>${CONFIG.eventId === 'event-dec60d1f75df4a' ? escapeHtml(state.eventTitle).replace(' «', '<br>«') : escapeHtml(state.eventTitle)}</h1><p class="display-welcome">${escapeHtml(state.welcomeText || 'Добро пожаловать!')}</p></div></div>`;
         else if (state.type === 'interstitial') content.innerHTML = '<div id="displayInterstitialV2"></div>';
         else if (state.type === 'free_text') content.innerHTML = '<div id="displaySlideTitle" class="question"></div><div id="displayWaiting" class="center"></div><div id="displayTextResponses" class="text-responses" hidden></div>';
         else if (isImageChoiceTypeV2(state.type)) content.innerHTML = '<div id="displaySlideTitle" class="question"></div><div id="displayImageChoicesV2"></div>';
