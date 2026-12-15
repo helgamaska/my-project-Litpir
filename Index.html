@@ -758,6 +758,60 @@
       .book-question-editor-actions { flex-direction:row; flex-wrap:wrap; }
       .book-public-reactions, .book-summary-grid, .book-summary-items.ingredients.dense, .book-summary-items.ingredients.many { grid-template-columns:1fr; }
     }
+
+    /* v174: only the title of the existing family bingo event.
+       The grid guard also disables these rules on book-module screens. */
+    .display #displayStageV2.bingo-title-stage-v174:has(> .title-layout:not(.book-card-title-layout)) {
+      container-type: size;
+      grid-row: 1 / -1;
+      padding: clamp(12px, 2.5vh, 24px);
+      background-size: contain;
+    }
+    .display .bingo-title-stage-v174 > .grid.title-layout:not(.book-card-title-layout) {
+      height: 100%; min-height: 0;
+      grid-template-columns: minmax(0, 1fr) minmax(0, .62fr);
+      grid-template-rows: minmax(0, 1fr);
+      gap: clamp(12px, 3cqw, 36px);
+      align-items: center !important;
+    }
+    .display .bingo-title-stage-v174 > .title-layout:not(.book-card-title-layout) #displayContent {
+      grid-column: 1; grid-row: 1; min-height: 0;
+    }
+    .display .bingo-title-stage-v174 > .title-layout:not(.book-card-title-layout) .display-title-copy {
+      min-height: 0; padding: 0;
+    }
+    .display .bingo-title-stage-v174 > .title-layout:not(.book-card-title-layout) .display-title-copy > div {
+      width: 100%; padding: clamp(8px, 3cqh, 24px);
+    }
+    .display .bingo-title-stage-v174 > .title-layout:not(.book-card-title-layout) .display-title-copy h1 {
+      margin: 0; font-size: clamp(22px, min(4.5cqw, 9cqh), 60px); line-height: 1.08;
+    }
+    .display .bingo-title-stage-v174 > .title-layout:not(.book-card-title-layout) .display-welcome {
+      margin-top: clamp(6px, 2cqh, 16px);
+      font-size: clamp(18px, min(3.5cqw, 6cqh), 42px);
+    }
+    .display .bingo-title-stage-v174 > .title-layout:not(.book-card-title-layout) #displayAsideV2 {
+      grid-column: 2; grid-row: 1; align-self: center; min-width: 0; min-height: 0;
+    }
+    .display .bingo-title-stage-v174 > .title-layout:not(.book-card-title-layout) #displayTitleJoinV2 {
+      display: grid; justify-items: center; gap: clamp(5px, 1.5cqh, 12px);
+    }
+    .display .bingo-title-stage-v174 > .title-layout:not(.book-card-title-layout) .qr-dynamic {
+      width: min(230px, 28cqw, 46cqh); max-width: 100%; margin: 0;
+      padding: clamp(6px, 1.5cqh, 10px);
+    }
+    .display .bingo-title-stage-v174 > .title-layout:not(.book-card-title-layout) #displayQrPromptV2 {
+      margin: 0; font-size: clamp(13px, min(1.7cqw, 3.8cqh), 20px); line-height: 1.25;
+    }
+    .display .bingo-title-stage-v174 > .title-layout:not(.book-card-title-layout) #displayTitleJoinV2 .metrics {
+      grid-template-columns: minmax(0, 1fr); margin-top: 0 !important; width: min(240px, 100%);
+    }
+    .display .bingo-title-stage-v174 > .title-layout:not(.book-card-title-layout) #displayTitleJoinV2 .metric {
+      min-width: 0; padding: clamp(6px, 1.8cqh, 14px); font-size: clamp(13px, 3cqh, 18px);
+    }
+    .display .bingo-title-stage-v174 > .title-layout:not(.book-card-title-layout) #displayTitleJoinV2 .metric strong {
+      font-size: clamp(24px, 6cqh, 34px); line-height: 1.1;
+    }
   </style>
 </head>
 <body>
@@ -5311,6 +5365,9 @@
       const quizResults = state.type === 'quiz_results';
       const interstitial = state.type === 'interstitial';
       const adaptive = state.type !== 'title';
+      // Scoped by immutable event ID, never by its editable title.
+      if (stage) stage.classList.toggle('bingo-title-stage-v174',
+        CONFIG.eventId === 'event-dec60d1f75df4a' && state.type === 'title');
       const manyOptions = adaptive && Array.isArray(state.options) && state.options.length >= 9;
       // На слайдах с 9–15 вариантами фотография полезна во время вопроса,
       // но при показе результатов она отнимает место у диаграммы. На доске
