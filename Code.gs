@@ -4920,3 +4920,101 @@ function compactUuidV2_() {
 function randomTokenV2_(prefix) {
   return prefix + '-' + Utilities.getUuid().replace(/-/g, '').slice(0, 20);
 }
+
+// Explicit reopening for Pies polls only. Existing responses are never removed.
+function reopenPiesAnswersV176(adminToken, eventId, expectedSlideId) {
+  requireAdminV2_(adminToken);
+  if (String(eventId || '') !== 'event-8d23f0cea4d646') throw new Error('Повторное открытие доступно только в «Литературных пирогах».');
+  const db = ensureStoreV2_();
+  return withRuntimeLockV2_(function() {
+    const snapshot = refreshLiveRuntimeSnapshotIfChangedV2_(db, eventId);
+    const index = snapshot.events.findIndex(function(row) { return String(row[0]) === String(eventId); });
+    if (index < 0) throw new Error('Мероприятие не найдено.');
+    const event = parseEventRowV2_(snapshot.events[index]);
+    if (event.adminToken !== V2_APP.adminToken) throw new Error('Нет доступа к мероприятию.');
+    requireRunningEventV2_(event);
+    if (!expectedSlideId || String(expectedSlideId) !== event.activeSlideId) throw new Error('Слайд уже изменился. Проверьте текущий вопрос.');
+    const slide = listSlidesFromSnapshotV2_(snapshot, event.id).find(function(item) { return item.id === event.activeSlideId; });
+    if (!slide || ['single_choice', 'multiple_choice'].indexOf(slide.type) < 0) throw new Error('Повторно открыть можно только вопрос с выбором ответа.');
+    const bookOptions = frozenBookVoteOptionsV2_(event, slide);
+    if (bookOptions && !bookOptions.length) throw new Error('Для этого голосования нет книг.');
+    if (event.answersOpen && !event.showResults) return buildConductStateV2_(db, event.id, snapshot);
+    const changes = {answersOpen:true, showResults:false, updatedAt:new Date()};
+    setEventRuntimeV2_(db, event.id, changes, index + 2);
+    applyEventRuntimeToSnapshotV2_(snapshot, index, changes);
+    cacheLiveRuntimeSnapshotV2_(snapshot, event.id, true);
+    return buildConductStateV2_(db, event.id, snapshot);
+  });
+}
+
+// Fetch the Pies full-screen picture without reading any audio payload.
+function getPiesFullImagePictureV176(eventId, displayToken, slideId) {
+  if (String(eventId || '') !== 'event-8d23f0cea4d646' || String(slideId || '') !== 'slide-b41a9dce9f0049') throw new Error('Этот экран недоступен.');
+  const db = ensureStoreV2_();
+  const event = readEventV2_(db, eventId);
+  requireDisplayV2_(event, displayToken);
+  const slide = listSlidesV2_(db, event.id).find(function(item) { return item.id === String(slideId); });
+  if (!slide || slide.type !== 'full_image') throw new Error('Полноэкранный слайд не найден.');
+  return {slideId:slide.id, photo:fileDataUrlV2_(db, slide.photoFileId)};
+}
+
+// Text-only correction for one Bingo warmup; keep stored rows and game rules intact.
+const slideParserBeforeBingoTenseV176 = parseSlideRowV2_;
+parseSlideRowV2_ = function(row) {
+  const slide = slideParserBeforeBingoTenseV176(row);
+  if (String(row[0]) !== 'event-dec60d1f75df4a' || slide.id !== 'slide-50a5fd2c63694d') return slide;
+  slide.title = slide.title.replace('Куда исчезли каникулы?', 'Куда исчезают каникулы?');
+  const replacements = [
+    ['Как ваша семья провела каникулы?', 'Как ваша семья проводит каникулы?'],
+    ['Активно путешествовали и гуляли.', 'Активно путешествуем и гуляем.'],
+    ['Читали книги и смотрели фильмы.', 'Читаем книги и смотрим фильмы.'],
+    ['Ходили в гости и принимали гостей.', 'Ходим в гости и принимаем гостей.'],
+    ['Отдыхали от всего и всех.', 'Отдыхаем от всего и всех.'],
+    ['Пока не поняли, куда исчезли каникулы.', 'Пока не понимаем, куда исчезают каникулы.']
+  ];
+  replacements.forEach(function(pair) { slide.mainText = slide.mainText.replace(pair[0], pair[1]); });
+  return slide;
+};
+
+// Explicit reopening for Bingo quizzes only. Existing responses are never removed.
+function reopenBingoAnswersV176(adminToken, eventId, expectedSlideId) {
+  requireAdminV2_(adminToken);
+  if (String(eventId || '') !== 'event-dec60d1f75df4a') throw new Error('Повторное открытие доступно только в семейном бинго.');
+  const db = ensureStoreV2_();
+  return withRuntimeLockV2_(function() {
+    const snapshot = refreshLiveRuntimeSnapshotIfChangedV2_(db, eventId);
+    const index = snapshot.events.findIndex(function(row) { return String(row[0]) === String(eventId); });
+    if (index < 0) throw new Error('Мероприятие не найдено.');
+    const event = parseEventRowV2_(snapshot.events[index]);
+    if (event.adminToken !== V2_APP.adminToken) throw new Error('Нет доступа к мероприятию.');
+    requireRunningEventV2_(event);
+    if (!expectedSlideId || String(expectedSlideId) !== event.activeSlideId) throw new Error('Слайд уже изменился. Проверьте текущий вопрос.');
+    const slide = listSlidesFromSnapshotV2_(snapshot, event.id).find(function(item) { return item.id === event.activeSlideId; });
+    if (!slide || ['quiz_single', 'quiz_multiple', 'quiz_free_text'].indexOf(slide.type) < 0) throw new Error('Повторно открыть можно только вопрос викторины.');
+    if (event.answersOpen && !event.showResults) return buildConductStateV2_(db, event.id, snapshot);
+    const changes = {answersOpen:true, showResults:false, updatedAt:new Date()};
+    setEventRuntimeV2_(db, event.id, changes, index + 2);
+    applyEventRuntimeToSnapshotV2_(snapshot, index, changes);
+    cacheLiveRuntimeSnapshotV2_(snapshot, event.id, true);
+    return buildConductStateV2_(db, event.id, snapshot);
+  });
+}
+
+// Text override for one unscored family warmup only.
+const slideParserBeforeFamilyWarmupV176=parseSlideRowV2_;
+parseSlideRowV2_=function(row){
+  const slide=slideParserBeforeFamilyWarmupV176(row);
+  if(String(row[0])==='event-dec60d1f75df4a'&&slide.id==='slide-266b0b2442c048'){
+    slide.title='Кто в вашей семье обычно готовит праздник?';
+    slide.mainText='1. Мама\n2. Папа\n3. Бабушка\n4. Дедушка\n5. Дети\n6. Кот\n7. Все вместе';
+  }
+  return slide;
+};
+
+const slideParserBeforeNumbersWordingV176=parseSlideRowV2_;
+parseSlideRowV2_=function(row){
+  const slide=slideParserBeforeNumbersWordingV176(row);
+  if(String(row[0])==='event-dec60d1f75df4a'&&slide.id==='slide-2a70ae16d59141')
+    slide.title=slide.title.replace('Подставьте числа из названий.','Подставьте числа из названий и решите пример.');
+  return slide;
+};
