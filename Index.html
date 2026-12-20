@@ -3738,7 +3738,7 @@
       setText('answerColorLabelV2', bookCardTheme || bookModule ? 'Ответы участников' : (interstitial ? 'Комментарий' : 'Ответы и варианты'));
       document.getElementById('applyColorsAllButtonV2').hidden = bookCardTheme;
       setText('slideOptionsLabelV2', 'Варианты — по одному в строке *');
-      setText('slideAudioTitleV2', title ? 'Музыка титульного слайда' : (bookModule ? 'Музыка модуля «Книжная визитка»' : (interstitial ? 'Музыка промежуточного слайда' : (quizResults ? 'Музыка итогового экрана' : 'Музыка вопроса'))));
+      setText('slideAudioTitleV2', fullImage ? 'Звук этого слайда' : title ? 'Музыка титульного слайда' : (bookModule ? 'Музыка модуля «Книжная визитка»' : (interstitial ? 'Музыка промежуточного слайда' : (quizResults ? 'Музыка итогового экрана' : 'Музыка вопроса'))));
       updateSlideAudioHelpV2();
       updateApplyBackgroundButtonV2();
       updateEventBookCountBindingV2();
@@ -3886,7 +3886,7 @@
     }
 
     function supportsSlideAudioClientV2(type) {
-      return type === 'title' || type === 'book_card_module' || type === 'interstitial' || type === 'quiz_results' ||
+      return type === 'full_image' || type === 'title' || type === 'book_card_module' || type === 'interstitial' || type === 'quiz_results' ||
         (isQuizTypeV2(type) && type !== 'quiz_visual_blitz');
     }
 
@@ -3894,7 +3894,9 @@
       const type = document.getElementById('slideTypeV2').value;
       const global = (type === 'title' || type === 'book_card_module' || type === 'interstitial') && document.getElementById('slideAudioModeV2').value === 'all';
       const bookCardModule = type === 'book_card_module';
-      setText('slideAudioHelpV2', type === 'interstitial'
+      setText('slideAudioHelpV2', type === 'full_image'
+        ? 'MP3 до 5 МБ. Звук воспроизводится только на этом слайде и останавливается при переходе дальше. Управление — кнопкой «Включить музыку» в пульте.'
+        : type === 'interstitial'
         ? (global
           ? 'MP3 до 10 МБ. Музыка начинается на этом слайде и непрерывно повторяется на следующих. Если позже задана другая музыка, она временно заменит эту.'
           : 'MP3 до 10 МБ. Музыка повторяется только на этом слайде и останавливается при переходе дальше.')
@@ -5970,9 +5972,10 @@
         displayContinuousAudioDataV2 &&
         state.type !== 'interstitial' &&
         state.type !== 'quiz_results' &&
+        !(state.type === 'full_image' && state.hasAudio) &&
         !state.hasVideo
       );
-      if (state.type === 'quiz_results' || !displayAudioContinuousV2) {
+      if (state.type === 'quiz_results' || !displayAudioContinuousV2 || (state.type === 'full_image' && state.hasAudio)) {
         stopDisplayAudioV2();
         if (canRestoreContinuousAudio) {
           startDisplayAudioV2(
@@ -6688,9 +6691,9 @@ prepareDisplayMediaV2=async function(state){
   const request=++displayMediaRequestV2;
   const active=()=>request===displayMediaRequestV2&&current?.slideId===state.slideId&&current.type==='full_image'&&!current.waiting;
   displayAudioCompletedSourceIdV2='';
-  if(!displayAudioContinuousV2){
+  if(!displayAudioContinuousV2||state.hasAudio){
     stopDisplayAudioV2();
-    if(displayContinuousAudioSourceIdV2&&displayContinuousAudioDataV2&&!state.hasVideo){
+    if(!state.hasAudio&&displayContinuousAudioSourceIdV2&&displayContinuousAudioDataV2&&!state.hasVideo){
       startDisplayAudioV2(displayContinuousAudioDataV2,state.slideId,displayContinuousAudioSourceIdV2,true,true,Boolean(state.musicEnabled));
     }
   }

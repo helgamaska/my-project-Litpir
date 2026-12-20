@@ -3934,7 +3934,7 @@ function isVisualBlitzSlideTypeV2_(type) {
 }
 
 function supportsSlideAudioV2_(type) {
-  return type === 'title' || type === 'book_card_module' || type === 'interstitial' || type === 'quiz_results' ||
+  return type === 'full_image' || type === 'title' || type === 'book_card_module' || type === 'interstitial' || type === 'quiz_results' ||
     (isQuizQuestionV2_(type) && type !== 'quiz_visual_blitz');
 }
 
@@ -4119,6 +4119,7 @@ function buildSlideMediaResponseV2_(db, event, slideId, mode, knownAudioSourceId
     const interstitialContinuousAudio = precedingContinuousInterstitialAudioV2_(slides, slide);
     if (slide.videoFileId) audioSourceId = '';
     else if (slide.type === 'quiz_results') audioSourceId = slide.audioFileId;
+    else if (slide.type === 'full_image' && slide.audioFileId) audioSourceId = slide.audioFileId;
     else if (slide.type === 'interstitial' && slide.audioFileId) {
       audioSourceId = slide.audioFileId;
       audioContinuous = slide.audioMode === 'all';
