@@ -1074,6 +1074,34 @@
 .display #displayStageV2.bingo-answer-stage-v176 .ba-many .ba-person {gap:2px;}
 .display #displayStageV2.bingo-answer-stage-v176 .ba-many .ba-winner.first {grid-column:1 / -1;}
 
+/* Only the ten scoring teams on a family Bingo question. Keep the 16:9 artwork clear. */
+.display #displayStageV2.bingo-answer-stage-v176 .ba-result-full.ba-ten {
+  --ba-letterbox: max(0px, (100cqh - 56.25cqw) / 2);
+  padding-top: max(0px, var(--ba-letterbox) - 2cqw + 1.6cqh);
+  padding-bottom: max(0px, var(--ba-letterbox) - 2cqw - 5.2cqh);
+  grid-template-rows: minmax(0, .426fr) minmax(0, .574fr);
+  gap: clamp(12px, 2.4cqh, 26px);
+}
+.display #displayStageV2 .ba-ten .ba-result-top { grid-template-columns: 58% minmax(0, 1fr); }
+.display #displayStageV2 .ba-ten .ba-answer-copy { text-align: center; }
+.display #displayStageV2 .ba-ten .ba-answers:not(.ba-multi) { font-size: clamp(20px, min(3cqw, 5.25cqh), 42px); }
+.display #displayStageV2 .ba-ten .ba-answer-visual img { border-radius: 16px; }
+.display #displayStageV2 .ba-ten .ba-winners {
+  height: 100%;
+  gap: clamp(5px, 1.05cqh, 12px) clamp(10px, 1.25cqw, 20px);
+}
+.display #displayStageV2 .ba-ten .ba-winner {
+  padding: 0 clamp(10px, 1.4cqw, 20px);
+  font-size: clamp(16px, min(2.5cqw, 3.8cqh), 32px);
+  line-height: 1.13;
+  gap: 8px;
+  font-weight: 600;
+  border-radius: clamp(9px, 1.6cqh, 16px);
+}
+.display #displayStageV2 .ba-ten .ba-winner b { font-size: .83em; font-weight: 700; }
+.display #displayStageV2 .ba-ten .ba-person-speed { font-size: .61em; line-height: 1.15; }
+.display #displayStageV2 .ba-ten .ba-person { gap: clamp(1px, .35cqh, 4px); }
+
 /* Board rebuses: two pictures per row, bounded by the clear background center. */
 .display #smartBoardLiveV2 #displayStageV2.bingo-safe-slide-v176 {grid-row:1 / -1;position:relative;container-type:size;padding:0;background-size:contain;}
 .display #displayStageV2.bingo-safe-slide-v176 > #displayGridV2 {display:none!important;}
@@ -6750,6 +6778,31 @@ function updateBingoArtSizeV176(){
   for(const [name,value]of [['--ba-central-width',width],['--ba-art-height',art.clientHeight]]){
     const text=Math.max(0,Math.floor(value))+'px';if(art.style.getPropertyValue(name)!==text)art.style.setProperty(name,text);
   }
+  const ten = art.querySelector('.ba-result-full.ba-ten');
+  if (ten) fitTenTeamResults(ten);
+}
+
+// Shrink only an overlong answer or team name. Re-evaluate after a board resize.
+function fitTenTeamResults(panel) {
+  function fit(text, box, reserve) {
+    text.style.removeProperty('font-size');
+    const height = box.clientHeight - reserve;
+    if (height <= 0 || text.offsetHeight <= height) return;
+    let low = 8, high = parseFloat(getComputedStyle(text).fontSize);
+    while (high - low > .25) {
+      const size = (low + high) / 2;
+      text.style.fontSize = size + 'px';
+      if (text.offsetHeight <= height) low = size;
+      else high = size;
+    }
+    text.style.fontSize = low + 'px';
+  }
+  const copy = panel.querySelector('.ba-answer-copy');
+  const label = copy.querySelector('.ba-answer-label');
+  const css = getComputedStyle(copy);
+  fit(copy.querySelector('.ba-answers'), panel.querySelector('.ba-result-top'),
+    Math.ceil(parseFloat(css.paddingTop) + parseFloat(css.paddingBottom) + label.offsetHeight + parseFloat(getComputedStyle(label).marginBottom)));
+  for (const person of panel.querySelectorAll('.ba-person')) fit(person, person.parentElement, 4);
 }
 const renderBeforeBingoArtSizingV176=renderBingoAccepted;
 renderBingoAccepted=function(state){
@@ -6804,7 +6857,10 @@ const resultBeforeAnswerLayoutV176=bingoAcceptedResult;
 bingoAcceptedResult=function(state,photo){
   if(CONFIG.eventId!==BINGO_ACCEPTED_ID)return resultBeforeAnswerLayoutV176(state,photo);
   const answers=state.correctAnswers||[],people=state.correctResponders||[];
-  return `<section class="ba-result ba-result-full"><div class="ba-result-top"><div class="ba-answer-copy"><div class="ba-answer-label">${state.type==='quiz_multiple'?'Правильные ответы':'Правильный ответ'}</div><div class="ba-answers${state.type==='quiz_multiple'?' ba-multi':''}">${answers.map(a=>`<div>${escapeHtml(a)}</div>`).join('')||'Правильный ответ не задан'}</div></div><div class="ba-answer-visual">${bingoAnswerVisualV176(state,photo)}</div></div><section class="ba-winners-wrap">${people.length?`<div class="ba-winners${people.length>12?' ba-many':''}" style="--ba-winner-columns:${people.length===1?1:people.length<=6?2:people.length<=12?3:5};--ba-winner-rows:${people.length>12?1+Math.ceil((people.length-1)/5):Math.ceil(people.length/(people.length===1?1:people.length<=6?2:3))}">${people.map(p=>`<div class="ba-winner${p.first?' first':''}"><div class="ba-person"><span class="ba-name">${escapeHtml(p.name||('Участник №'+p.participantNumber))}</span>${p.first?'<small class="ba-person-speed">Быстрее всех без ошибок</small>':''}</div><b>${escapeHtml(formatQuizPointsV2(p.points))}</b></div>`).join('')}</div>`:'<div class="ba-empty">Пока нет верных ответов</div>'}</section></section>`;
+  const tenTeams = people.length === 10;
+  const columns = people.length === 1 ? 1 : people.length <= 6 || tenTeams ? 2 : people.length <= 12 ? 3 : 5;
+  const rows = people.length > 12 ? 1 + Math.ceil((people.length - 1) / 5) : Math.ceil(people.length / columns);
+  return `<section class="ba-result ba-result-full${tenTeams?' ba-ten':''}"><div class="ba-result-top"><div class="ba-answer-copy"><div class="ba-answer-label">${state.type==='quiz_multiple'?'Правильные ответы':'Правильный ответ'}</div><div class="ba-answers${state.type==='quiz_multiple'?' ba-multi':''}">${answers.map(a=>`<div>${escapeHtml(a)}</div>`).join('')||'Правильный ответ не задан'}</div></div><div class="ba-answer-visual">${bingoAnswerVisualV176(state,photo)}</div></div><section class="ba-winners-wrap">${people.length?`<div class="ba-winners${people.length>12?' ba-many':''}" style="--ba-winner-columns:${columns};--ba-winner-rows:${rows}">${people.map(p=>`<div class="ba-winner${p.first?' first':''}"><div class="ba-person"><span class="ba-name">${escapeHtml(p.name||('Участник №'+p.participantNumber))}</span>${p.first?'<small class="ba-person-speed">Быстрее всех без ошибок</small>':''}</div><b>${escapeHtml(formatQuizPointsV2(p.points))}</b></div>`).join('')}</div>`:'<div class="ba-empty">Пока нет верных ответов</div>'}</section></section>`;
 };
 const renderBeforeAnswerLayoutV176=renderBingoAccepted;
 renderBingoAccepted=function(state){
